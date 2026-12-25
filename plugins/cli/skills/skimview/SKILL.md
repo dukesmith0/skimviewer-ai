@@ -8,7 +8,7 @@ allowed-tools: Bash(skimview *)
 
 | Command | Answers |
 |---|---|
-| `skimview inspect FILE` | Size, volume, bodies, faces by type, features. Start here. `--expand parts`, `bodies`, `features`, `radii` or `file` lists one group |
+| `skimview inspect FILE` | Size, volume, bodies, faces by type, features. Start here. `--expand parts`, `bodies`, `features`, `radii`, `file` or `metadata` lists one group. `metadata` is everything the file says in words: approvals, revisions, dates, people, materials, custom properties |
 | `skimview find FILE --feature hole` | Faces with their IDs. Also by `--type cylinder`, `--radius MM`, `--body b3` or `--next-to b3.f17` |
 | `skimview measure FILE b1.f3` | One item, or with a second one how the two lie to each other |
 | `skimview section FILE 0,0,1,10` | What a plane cuts: its normal, then its distance from the origin |
@@ -16,7 +16,7 @@ allowed-tools: Bash(skimview *)
 | `skimview render FILE -o out.png` | A picture. `--labels faces` writes the IDs on it. Then read the PNG |
 | `skimview diff OLD NEW` | What changed |
 | `skimview export FILE -o out.stl` | The model as an STL file |
-| `skimview open FILE` | Shows it to the person in the app's window |
+| `skimview open FILE...` | Shows them to the person in the app's window, each in a tab. In library mode only the first |
 
 - Never estimate a size from a picture: measure it
 - Before you say that a part is right, run check or measure on the file as it is now
