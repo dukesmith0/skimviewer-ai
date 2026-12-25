@@ -1,0 +1,8 @@
+{
+  "name": "skimviewer-cli",
+  "version": "0.1.0",
+  "description": "A skill for the command skimview, which measures, checks, compares and draws STEP and STL files on this computer. Needs SkimViewer.",
+  "author": { "name": "SkimViewer" },
+  "repository": "https://github.com/dukesmith0/skimviewer-ai",
+  "license": "MIT"
+}

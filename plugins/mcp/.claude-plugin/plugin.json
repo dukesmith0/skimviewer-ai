@@ -1,0 +1,8 @@
+{
+  "name": "skimviewer-mcp",
+  "version": "0.1.0",
+  "description": "Seven tools that measure, check, compare and draw STEP and STL files on this computer (MCP server). Needs SkimViewer.",
+  "author": { "name": "SkimViewer" },
+  "repository": "https://github.com/dukesmith0/skimviewer-ai",
+  "license": "MIT"
+}

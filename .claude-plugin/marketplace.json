@@ -1,0 +1,9 @@
+{
+  "name": "skimviewer",
+  "description": "Connects AI assistants to SkimViewer, a viewer for STEP and STL files",
+  "owner": { "name": "SkimViewer" },
+  "plugins": [
+    { "name": "skimviewer-mcp", "source": "./plugins/mcp", "description": "SkimViewer as seven tools (MCP server)" },
+    { "name": "skimviewer-cli", "source": "./plugins/cli", "description": "SkimViewer as a command with a skill, without an MCP server" }
+  ]
+}
