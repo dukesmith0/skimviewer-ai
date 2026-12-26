@@ -25,8 +25,9 @@ def cube(size):
 def talk(command, folder, start_in):
     messages = [("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}), ("tools/list", {}),
                 ("tools/call", {"name": "inspect", "arguments": {"file": str(folder / "cube.stl"), "units": "mm"}}),
-                ("tools/call", {"name": "inspect", "arguments": {"file": str(folder.parent / "secret.stl"), "units": "mm"}})]
-    server = subprocess.Popen(command, cwd=start_in, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                ("tools/call", {"name": "inspect", "arguments": {"file": str(folder.parent / "secret.stl"), "units": "mm"}}),
+                ("tools/call", {"name": "inspect", "arguments": {"file": str(folder / "bearing.step")}})]
+    server = subprocess.Popen(command, cwd=start_in, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**os.environ, "SKIMVIEW_CACHE": str(folder.parent / "cache")})
     answers = []
     for number, (method, parameters) in enumerate(messages):
         server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": parameters}).encode() + b"\n")
@@ -59,18 +60,20 @@ def main(exe=None):
         folder.mkdir()
         (folder / "cube.stl").write_bytes(cube(10))
         (folder.parent / "secret.stl").write_bytes(cube(10))
+        shutil.copy(ROOT / "tests/models/bearing.step", folder)
         claude = json.loads((ROOT / "plugins/mcp/.mcp.json").read_text("utf-8"))["mcpServers"]["skimviewer"]
         codex = tomllib.loads((ROOT / "codex/config.toml").read_text("utf-8"))["mcp_servers"]["skimviewer"]
         # Claude Code fills in the folder. Codex starts the server there.
         for name, server, start_in in (("Claude Code", claude, ROOT), ("Codex", codex, folder)):
             assert server["command"] == "skimview"
             arguments = [a.replace("${CLAUDE_PROJECT_DIR}", str(folder)) for a in server["args"]]
-            _, tools, allowed, refused = talk([exe, *arguments], folder, start_in)
+            _, tools, allowed, refused, step = talk([exe, *arguments], folder, start_in)
             assert {t["name"] for t in tools["tools"]} == TOOLS, tools
             facts = json.loads(allowed["content"][0]["text"])
             assert not allowed.get("isError") and abs(facts["whole"]["volume"] - 1000) < 1e-3, facts
             assert refused["isError"] and "not in a folder" in refused["content"][0]["text"], refused
-            print(f"{name}: seven tools, the right volume, and no file from outside the folder")
+            assert not step.get("isError") and json.loads(step["content"][0]["text"])["bodies"] == 1, step
+            print(f"{name}: seven tools, the right volume, a STEP file, and no file from outside the folder")
     skill(exe)
 
 

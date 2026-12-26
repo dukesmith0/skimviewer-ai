@@ -92,6 +92,8 @@ def session(name, way, exe, places):
         except subprocess.TimeoutExpired:
             return {**out, "said": f"nothing after {LIMIT} s"}
         events = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
+        if not events:
+            return {**out, "error": done.stderr[-800:]}
         first, last = events[0], events[-1]
         if last.get("type") != "result" or last.get("is_error") or [s["status"] for s in first["mcp_servers"]] != ["connected"] * len(server):
             return {**out, "error": (done.stdout[-800:] + done.stderr[-800:])}  # not an answer: to be asked again
