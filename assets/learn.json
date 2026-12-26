@@ -1,0 +1,17 @@
+[
+ {
+  "what": "STEP, one part, 0.1 MB",
+  "file": 47665,
+  "summary": 480
+ },
+ {
+  "what": "STEP, assembly of 18 parts, 0.4 MB",
+  "file": 177296,
+  "summary": 463
+ },
+ {
+  "what": "STEP, assembly of 1,000 different parts, 24 MB",
+  "file": 8640219,
+  "summary": 467
+ }
+]

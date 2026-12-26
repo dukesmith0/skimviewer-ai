@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="376" viewBox="0 0 760 376" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>What one answer takes</title>
+<rect width="760" height="376" rx="8" fill="#191919"/>
+<text x="16" y="28" font-size="16" fill="#efefef" font-weight="600">What one answer takes</text>
+<text x="16" y="48" font-size="12" fill="#9c9c9c">The same sessions, median of all questions. Less is better, if the answer is right</text>
+<text x="16" y="83" font-size="12" fill="#efefef" font-weight="600">Seconds until the answer</text>
+<path d="M210 94V162" stroke="#474747" stroke-width="1"/>
+<text x="16" y="108" font-size="12" fill="#efefef">AI with SkimViewer</text>
+<path d="M210 97h100.7a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-100.7z" fill="#338ced"/>
+<text x="321.7" y="108" font-size="12" fill="#efefef" font-weight="600">5.8 s</text>
+<text x="16" y="132" font-size="12" fill="#9c9c9c">AI alone</text>
+<path d="M210 121h426.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-426.0z" fill="#707070"/>
+<text x="647.0" y="132" font-size="12" fill="#efefef">24 s</text>
+<text x="16" y="156" font-size="12" fill="#9c9c9c">AI with a picture</text>
+<path d="M210 145h78.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-78.0z" fill="#707070"/>
+<text x="299.0" y="156" font-size="12" fill="#efefef">4.5 s</text>
+<text x="16" y="185" font-size="12" fill="#efefef" font-weight="600">Tokens the AI reads, over all steps</text>
+<path d="M210 196V264" stroke="#474747" stroke-width="1"/>
+<text x="16" y="210" font-size="12" fill="#efefef">AI with SkimViewer</text>
+<path d="M210 199h133.4a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-133.4z" fill="#338ced"/>
+<text x="354.4" y="210" font-size="12" fill="#efefef" font-weight="600">33,142</text>
+<text x="16" y="234" font-size="12" fill="#9c9c9c">AI alone</text>
+<path d="M210 223h426.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-426.0z" fill="#707070"/>
+<text x="647.0" y="234" font-size="12" fill="#efefef">103,746</text>
+<text x="16" y="258" font-size="12" fill="#9c9c9c">AI with a picture</text>
+<path d="M210 247h24.5a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-24.5z" fill="#707070"/>
+<text x="245.5" y="258" font-size="12" fill="#efefef">6,884</text>
+<text x="16" y="287" font-size="12" fill="#efefef" font-weight="600">Tokens the AI writes</text>
+<path d="M210 298V366" stroke="#474747" stroke-width="1"/>
+<text x="16" y="312" font-size="12" fill="#efefef">AI with SkimViewer</text>
+<path d="M210 301h94.6a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-94.6z" fill="#338ced"/>
+<text x="315.6" y="312" font-size="12" fill="#efefef" font-weight="600">976</text>
+<text x="16" y="336" font-size="12" fill="#9c9c9c">AI alone</text>
+<path d="M210 325h426.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-426.0z" fill="#707070"/>
+<text x="647.0" y="336" font-size="12" fill="#efefef">4,256</text>
+<text x="16" y="360" font-size="12" fill="#9c9c9c">AI with a picture</text>
+<path d="M210 349h51.1a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-51.1z" fill="#707070"/>
+<text x="272.1" y="360" font-size="12" fill="#efefef">546</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="172" viewBox="0 0 760 172" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>How many answers are right</title>
+<rect width="760" height="172" rx="8" fill="#191919"/>
+<text x="16" y="28" font-size="16" fill="#efefef" font-weight="600">How many answers are right</text>
+<text x="16" y="48" font-size="12" fill="#9c9c9c">10 questions about CAD files, 5 times each, with the same AI. More is better</text>
+<text x="16" y="83" font-size="12" fill="#efefef" font-weight="600">Right answers</text>
+<path d="M210 94V162" stroke="#474747" stroke-width="1"/>
+<text x="16" y="108" font-size="12" fill="#efefef">AI with SkimViewer</text>
+<path d="M210 97h408.8a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-408.8z" fill="#338ced"/>
+<text x="629.8" y="108" font-size="12" fill="#efefef" font-weight="600">48 of 50</text>
+<text x="16" y="132" font-size="12" fill="#9c9c9c">AI alone</text>
+<path d="M210 121h305.6a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-305.6z" fill="#707070"/>
+<text x="526.6" y="132" font-size="12" fill="#efefef">36 of 50</text>
+<text x="16" y="156" font-size="12" fill="#9c9c9c">AI with a picture</text>
+<path d="M210 145h64.8a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-64.8z" fill="#707070"/>
+<text x="285.8" y="156" font-size="12" fill="#efefef">8 of 50</text>
+</svg>

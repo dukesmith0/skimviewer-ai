@@ -3,13 +3,32 @@
 Lets Claude, Codex and other assistants measure, check, compare and draw STEP and STL files on your computer.
 
 - **Measured, not guessed:** every value comes from the geometry and says how exact it is. What a file does not state, such as a tolerance, is "not available"
-- **Stays on your computer:** SkimViewer never opens a network connection. The assistant itself sends what it is told, such as sizes and pictures, to whoever runs it
+- **Stays on your computer:** The MCP server and the `skimview` command never open a network connection. The assistant itself sends what it is told, such as sizes and pictures, to whoever runs it
 
 You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer), which does the work. This repository only connects it.
 
 **The easy way:** give this sentence to Claude Code or Codex.
 
 > Set up SkimViewer for me, following github.com/dukesmith0/skimviewer-ai
+
+## What an AI gains from it
+
+Ten questions about CAD files, five times each, to the same AI (Claude Haiku 5.5): alone with its normal tools, with one picture of the model, and with SkimViewer.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/right-dark.svg"><img alt="Right answers: 48 of 50 with SkimViewer, 36 alone, 8 with a picture" src="assets/right-light.svg"></picture>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/effort-dark.svg"><img alt="Median per answer: 5.8 s with SkimViewer, 24 s alone, 4.5 s with a picture. Tokens read: 33,142, 103,746 and 6,884. Tokens written: 976, 4,256 and 546" src="assets/effort-light.svg"></picture>
+
+- **Both misses are the same question:** a tolerance that is written in the file. SkimViewer cannot read those yet. The AI then searches the text of the file itself, and found it three times of five
+- **No wrong value was given as a fact.** The two misses were "not available". The AI alone gave a wrong value twice
+- **The picture is quick, but not an answer.** Mostly it cannot tell, and says so
+- **The larger the file, the more it helps.** For the largest of 1,000 parts, the AI alone needed about two and a half minutes and was right three times of five. With SkimViewer it took 11 s, and was right every time
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/learn-dark.svg"><img alt="Tokens to learn what is in a file: 463 to 480 for SkimViewer's summary, 47,665 to 8,640,219 for the file itself" src="assets/learn-light.svg"></picture>
+
+No AI reads all of a large file, it searches. For the question about 1,000 parts, the AI alone read 358,365 tokens (median) and with SkimViewer 61,545.
+
+**Limits of this test:** we wrote the questions, before the first run, and it is one AI on one PC on 2026-12-25. Every answer is in [`assets/answers.json`](assets/answers.json), and [Tests](#tests) says how to repeat it.
 
 ## Pick one
 
@@ -90,6 +109,6 @@ Or copy the folder [`plugins/cli/skills/skimview`](plugins/cli/skills/skimview) 
 | Command | Does |
 |---|---|
 | `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Also checks that every command in the skill exists. Seconds |
-| `python tests/questions.py SKIMVIEW.exe --ottogeo FOLDER` | 20 questions with known answers to an AI for each tool, against another MCP server and a picture. 8 minutes, and uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one |
+| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | Asks an AI 10 questions about CAD files, 5 times in 3 ways: alone, with a picture and with SkimViewer. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://go.usa.gov/mGVm) |
 
 MIT license.

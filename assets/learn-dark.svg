@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="304" viewBox="0 0 760 304" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>What it takes to learn what is in a file</title>
+<rect width="760" height="304" rx="8" fill="#191919"/>
+<text x="16" y="28" font-size="16" fill="#efefef" font-weight="600">What it takes to learn what is in a file</text>
+<text x="16" y="48" font-size="12" fill="#9c9c9c">Tokens, counted with o200k_base, which is an estimate for Claude. Less is better</text>
+<text x="16" y="83" font-size="12" fill="#efefef" font-weight="600">STEP, one part, 0.1 MB</text>
+<path d="M210 94V138" stroke="#474747" stroke-width="1"/>
+<text x="16" y="108" font-size="12" fill="#efefef">SkimViewer&#x27;s summary</text>
+<path d="M210 97h0.3a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-0.3z" fill="#338ced"/>
+<text x="221.3" y="108" font-size="12" fill="#efefef" font-weight="600">480</text>
+<text x="16" y="132" font-size="12" fill="#9c9c9c">The file itself</text>
+<path d="M210 121h426.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-426.0z" fill="#707070"/>
+<text x="647.0" y="132" font-size="12" fill="#efefef">47,665</text>
+<text x="16" y="161" font-size="12" fill="#efefef" font-weight="600">STEP, assembly of 18 parts, 0.4 MB</text>
+<path d="M210 172V216" stroke="#474747" stroke-width="1"/>
+<text x="16" y="186" font-size="12" fill="#efefef">SkimViewer&#x27;s summary</text>
+<path d="M210 175h0.0a1.5 1.5 0 0 1 1.5 1.5v11.0a1.5 1.5 0 0 1 -1.5 1.5h-0.0z" fill="#338ced"/>
+<text x="218.5" y="186" font-size="12" fill="#efefef" font-weight="600">463</text>
+<text x="16" y="210" font-size="12" fill="#9c9c9c">The file itself</text>
+<path d="M210 199h426.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-426.0z" fill="#707070"/>
+<text x="647.0" y="210" font-size="12" fill="#efefef">177,296</text>
+<text x="16" y="239" font-size="12" fill="#efefef" font-weight="600">STEP, assembly of 1,000 different parts, 24 MB</text>
+<path d="M210 250V294" stroke="#474747" stroke-width="1"/>
+<text x="16" y="264" font-size="12" fill="#efefef">SkimViewer&#x27;s summary</text>
+<path d="M210 253h0.0a1.5 1.5 0 0 1 1.5 1.5v11.0a1.5 1.5 0 0 1 -1.5 1.5h-0.0z" fill="#338ced"/>
+<text x="218.5" y="264" font-size="12" fill="#efefef" font-weight="600">467</text>
+<text x="16" y="288" font-size="12" fill="#9c9c9c">The file itself</text>
+<path d="M210 277h426.0a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-426.0z" fill="#707070"/>
+<text x="647.0" y="288" font-size="12" fill="#efefef">8,640,219</text>
+</svg>

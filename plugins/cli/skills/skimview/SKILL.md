@@ -1,7 +1,6 @@
 ---
 name: skimview
 description: Measure, check, compare, cut and draw STEP and STL files with the skimview command. Use for any question about a .step, .stp or .stl file, such as its size, volume, mass, holes, fillets or wall thickness, what changed between two versions, or a picture of the part.
-allowed-tools: Bash(skimview *)
 ---
 
 `skimview` answers questions about CAD files on this computer. `skimview COMMAND --help` lists every option.
