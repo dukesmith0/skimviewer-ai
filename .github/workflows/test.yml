@@ -1,0 +1,31 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * 1' # a new SkimViewer can break what is in here without a change in here
+
+permissions:
+  contents: read
+
+jobs:
+  connect:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The newest SkimViewer that people have
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo dukesmith0/skimviewer --pattern SkimViewer-portable.zip --pattern SHA256SUMS.txt
+          sha256sum --check --ignore-missing SHA256SUMS.txt
+          7z x SkimViewer-portable.zip # makes the folder SkimViewer
+      - run: python tests/connect.py SkimViewer/skimview.exe
