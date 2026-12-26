@@ -15,9 +15,9 @@ You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer), whi
 
 Ten questions about CAD files, five times each, to the same AI (Claude Haiku 5.5): alone with its normal tools, with one picture of the model, and with SkimViewer.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/right-dark.svg"><img alt="Right answers: 48 of 50 with SkimViewer, 36 alone, 8 with a picture" src="assets/right-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/right-dark.svg"><img alt="Right answers and median seconds: 48 of 50 in 5.8 s with SkimViewer, 36 in 24 s alone, 8 in 4.5 s with a picture" src="assets/right-light.svg"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/effort-dark.svg"><img alt="Median per answer: 5.8 s with SkimViewer, 24 s alone, 4.5 s with a picture. Tokens read: 33,142, 103,746 and 6,884. Tokens written: 976, 4,256 and 546" src="assets/effort-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/effort-dark.svg"><img alt="Median tokens per answer. Read: 33,142 with SkimViewer, 103,746 alone, 6,884 with a picture. Written: 976, 4,256 and 546" src="assets/effort-light.svg"></picture>
 
 - **Both misses are the same question:** a tolerance that is written in the file. SkimViewer cannot read those yet. The AI then searches the text of the file itself, and found it three times of five
 - **No wrong value was given as a fact.** The two misses were "not available". The AI alone gave a wrong value twice

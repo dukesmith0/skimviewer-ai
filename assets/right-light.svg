@@ -1,17 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="172" viewBox="0 0 760 172" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
-<title>How many answers are right</title>
-<rect width="760" height="172" rx="8" fill="#ffffff"/>
-<text x="16" y="28" font-size="16" fill="#191919" font-weight="600">How many answers are right</text>
-<text x="16" y="48" font-size="12" fill="#666666">10 questions about CAD files, 5 times each, with the same AI. More is better</text>
-<text x="16" y="83" font-size="12" fill="#191919" font-weight="600">Right answers</text>
-<path d="M210 94V162" stroke="#c2c2c2" stroke-width="1"/>
-<text x="16" y="108" font-size="12" fill="#191919">AI with SkimViewer</text>
-<path d="M210 97h408.8a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-408.8z" fill="#257de0"/>
-<text x="629.8" y="108" font-size="12" fill="#191919" font-weight="600">48 of 50</text>
-<text x="16" y="132" font-size="12" fill="#666666">AI alone</text>
-<path d="M210 121h305.6a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-305.6z" fill="#a6a6a6"/>
-<text x="526.6" y="132" font-size="12" fill="#191919">36 of 50</text>
-<text x="16" y="156" font-size="12" fill="#666666">AI with a picture</text>
-<path d="M210 145h64.8a4.0 4.0 0 0 1 4.0 4.0v6.0a4.0 4.0 0 0 1 -4.0 4.0h-64.8z" fill="#a6a6a6"/>
-<text x="285.8" y="156" font-size="12" fill="#191919">8 of 50</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="416" viewBox="0 0 760 416" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>How many answers are right, and how fast they come</title>
+<rect width="760" height="416" rx="8" fill="#ffffff"/>
+<text x="16" y="28" font-size="16" fill="#191919" font-weight="600">How many answers are right, and how fast they come</text>
+<text x="16" y="48" font-size="12" fill="#666666">10 questions about CAD files, 5 times each, with the same AI. The closer to the top left, the better</text>
+<text x="16" y="80" font-size="12" fill="#191919" font-weight="600">Right answers, of 50</text>
+<text x="48" y="400" font-size="12" fill="#191919" font-weight="600">Seconds until the answer, median</text>
+<path d="M48 356.0H736" stroke="#c2c2c2" stroke-width="1"/>
+<text x="16" y="360.0" font-size="12" fill="#666666">0</text>
+<path d="M48 304.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="308.0" font-size="12" fill="#666666">10</text>
+<path d="M48 252.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="256.0" font-size="12" fill="#666666">20</text>
+<path d="M48 200.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="204.0" font-size="12" fill="#666666">30</text>
+<path d="M48 148.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="152.0" font-size="12" fill="#666666">40</text>
+<path d="M48 96.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="100.0" font-size="12" fill="#666666">50</text>
+<text x="45.0" y="376" font-size="12" fill="#666666">0</text>
+<text x="159.7" y="376" font-size="12" fill="#666666">5</text>
+<text x="270.3" y="376" font-size="12" fill="#666666">10</text>
+<text x="385.0" y="376" font-size="12" fill="#666666">15</text>
+<text x="499.7" y="376" font-size="12" fill="#666666">20</text>
+<text x="614.3" y="376" font-size="12" fill="#666666">25</text>
+<text x="729.0" y="376" font-size="12" fill="#666666">30</text>
+<circle cx="180.9" cy="106.4" r="7" fill="#257de0"/>
+<text x="194.9" y="110.4" font-size="12" fill="#191919" font-weight="600">AI with SkimViewer: 48 of 50, 5.8 s</text>
+<circle cx="593.5" cy="168.8" r="7" fill="#a6a6a6"/>
+<text x="607.5" y="172.8" font-size="12" fill="#191919">AI alone: 36 of 50, 24 s</text>
+<circle cx="152.1" cy="314.4" r="7" fill="#a6a6a6"/>
+<text x="166.1" y="318.4" font-size="12" fill="#191919">AI with a picture: 8 of 50, 4.5 s</text>
 </svg>
