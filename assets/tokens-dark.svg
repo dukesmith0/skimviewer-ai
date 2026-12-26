@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="416" viewBox="0 0 760 416" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
+<title>How many answers are right, and how many tokens they take</title>
+<rect width="760" height="416" rx="8" fill="#191919"/>
+<text x="16" y="28" font-size="16" fill="#efefef" font-weight="600">How many answers are right, and how many tokens they take</text>
+<text x="16" y="48" font-size="12" fill="#9c9c9c">Claude Haiku 5.5 at medium effort, 10 questions about CAD files, 5 times each. The closer to the top left, the better</text>
+<text x="16" y="80" font-size="12" fill="#efefef" font-weight="600">Right answers, of 50</text>
+<text x="48" y="400" font-size="12" fill="#efefef" font-weight="600">Tokens for one answer, read and written together, median</text>
+<path d="M48 356.0H736" stroke="#474747" stroke-width="1"/>
+<text x="16" y="360.0" font-size="12" fill="#9c9c9c">0</text>
+<path d="M48 304.0H736" stroke="#474747" stroke-width="0.5"/>
+<text x="16" y="308.0" font-size="12" fill="#9c9c9c">10</text>
+<path d="M48 252.0H736" stroke="#474747" stroke-width="0.5"/>
+<text x="16" y="256.0" font-size="12" fill="#9c9c9c">20</text>
+<path d="M48 200.0H736" stroke="#474747" stroke-width="0.5"/>
+<text x="16" y="204.0" font-size="12" fill="#9c9c9c">30</text>
+<path d="M48 148.0H736" stroke="#474747" stroke-width="0.5"/>
+<text x="16" y="152.0" font-size="12" fill="#9c9c9c">40</text>
+<path d="M48 96.0H736" stroke="#474747" stroke-width="0.5"/>
+<text x="16" y="100.0" font-size="12" fill="#9c9c9c">50</text>
+<text x="44.7" y="376" font-size="12" fill="#9c9c9c">0</text>
+<text x="142.9" y="376" font-size="12" fill="#9c9c9c">25,000</text>
+<text x="257.5" y="376" font-size="12" fill="#9c9c9c">50,000</text>
+<text x="372.2" y="376" font-size="12" fill="#9c9c9c">75,000</text>
+<text x="483.6" y="376" font-size="12" fill="#9c9c9c">100,000</text>
+<text x="598.2" y="376" font-size="12" fill="#9c9c9c">125,000</text>
+<text x="712.9" y="376" font-size="12" fill="#9c9c9c">150,000</text>
+<circle cx="204.4" cy="106.4" r="7" fill="#338ced"/>
+<text x="218.4" y="110.4" font-size="12" fill="#efefef" font-weight="600">AI with SkimViewer: 48 of 50, 34,091</text>
+<circle cx="544.9" cy="168.8" r="7" fill="#707070"/>
+<text x="558.9" y="172.8" font-size="12" fill="#efefef">AI alone: 36 of 50, 108,333</text>
+<circle cx="81.8" cy="314.4" r="7" fill="#707070"/>
+<text x="95.8" y="318.4" font-size="12" fill="#efefef">AI with a picture: 8 of 50, 7,380</text>
+</svg>

@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="304" viewBox="0 0 760 304" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img">
-<title>What it takes to learn what is in a file</title>
+<title>Reading the whole file, or SkimViewer&#x27;s summary of it</title>
 <rect width="760" height="304" rx="8" fill="#191919"/>
-<text x="16" y="28" font-size="16" fill="#efefef" font-weight="600">What it takes to learn what is in a file</text>
-<text x="16" y="48" font-size="12" fill="#9c9c9c">Tokens, counted with o200k_base, which is an estimate for Claude. Less is better</text>
+<text x="16" y="28" font-size="16" fill="#efefef" font-weight="600">Reading the whole file, or SkimViewer&#x27;s summary of it</text>
+<text x="16" y="48" font-size="12" fill="#9c9c9c">Tokens, counted with o200k_base, an estimate for Claude. The summary has sizes, parts, faces and volume, not every detail</text>
 <text x="16" y="83" font-size="12" fill="#efefef" font-weight="600">STEP, one part, 0.1 MB</text>
 <path d="M210 94V138" stroke="#474747" stroke-width="1"/>
 <text x="16" y="108" font-size="12" fill="#efefef">SkimViewer&#x27;s summary</text>

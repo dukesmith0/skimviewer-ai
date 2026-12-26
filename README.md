@@ -13,20 +13,24 @@ You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer), whi
 
 ## What an AI gains from it
 
-Ten questions about CAD files, five times each, to the same AI (Claude Haiku 5.5): alone with its normal tools, with one picture of the model, and with SkimViewer.
+Ten questions about CAD files, five times each, to the same AI: alone with its normal tools, with one picture of the model, and with SkimViewer.
+
+**The AI is Claude Haiku 5.5** at medium effort, in Claude Code 2.1.358. No other model was tested, and with another one all three may come out differently.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/right-dark.svg"><img alt="Right answers and median seconds: 48 of 50 in 5.8 s with SkimViewer, 36 in 24 s alone, 8 in 4.5 s with a picture" src="assets/right-light.svg"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/effort-dark.svg"><img alt="Median tokens per answer. Read: 33,142 with SkimViewer, 103,746 alone, 6,884 with a picture. Written: 976, 4,256 and 546" src="assets/effort-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 48 of 50 with 34,091 tokens with SkimViewer, 36 with 108,333 alone, 8 with 7,380 with a picture" src="assets/tokens-light.svg"></picture>
+
+[All ten questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md)
 
 - **Both misses are the same question:** a tolerance that is written in the file. SkimViewer cannot read those yet. The AI then searches the text of the file itself, and found it three times of five
 - **No wrong value was given as a fact.** The two misses were "not available". The AI alone gave a wrong value twice
 - **The picture is quick, but not an answer.** Mostly it cannot tell, and says so
 - **The larger the file, the more it helps.** For the largest of 1,000 parts, the AI alone needed about two and a half minutes and was right three times of five. With SkimViewer it took 11 s, and was right every time
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/learn-dark.svg"><img alt="Tokens to learn what is in a file: 463 to 480 for SkimViewer's summary, 47,665 to 8,640,219 for the file itself" src="assets/learn-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/learn-dark.svg"><img alt="Tokens to read: 463 to 480 for SkimViewer's summary, 47,665 to 8,640,219 for the whole file" src="assets/learn-light.svg"></picture>
 
-No AI reads all of a large file, it searches. For the question about 1,000 parts, the AI alone read 358,365 tokens (median) and with SkimViewer 61,545.
+This one is a count of text, not a test of what the AI knows: all of the file, against the summary that `inspect` gives of it. The summary has the sizes, the number of parts, the faces by type, the largest parts, radii, area and volume. For anything else the AI asks again. And no AI reads all of a large file, it searches: for the question about 1,000 parts, the AI alone read 358,365 tokens (median) and with SkimViewer 61,545.
 
 **Limits of this test:** we wrote the questions, before the first run, and it is one AI on one PC on 2026-12-25. Every answer is in [`assets/answers.json`](assets/answers.json), and [Tests](#tests) says how to repeat it.
 
