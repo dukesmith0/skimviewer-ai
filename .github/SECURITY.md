@@ -1,3 +1,4 @@
+<!-- Here: how to report a security hole. Nothing else. -->
 # Security
 
 Found a security hole? Please report it privately, not in a public issue. Only the owner sees the report.
