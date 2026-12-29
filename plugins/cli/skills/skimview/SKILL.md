@@ -14,7 +14,7 @@ description: Measure, check, compare, cut and draw STEP and STL files with the s
 | `skimview check FILE b1.f3 --value diameter --min 5.9 --max 6.1` | Exit code 0 is a pass, 3 a fail, 4 not verified, which is never a pass |
 | `skimview render FILE -o out.png` | A picture. `--labels faces` writes the IDs on it. Then read the PNG |
 | `skimview diff OLD NEW` | What changed |
-| `skimview export FILE -o out.stl` | The model as an STL file, in mm. Without the bodies that the file hides, unless `--body b3` names one |
+| `skimview export FILE -o out.stl` | The model as an STL file, in mm. An STL without a unit keeps its numbers. Without the bodies that the file hides, unless `--body b3` names one |
 | `skimview open FILE...` | Shows them to the person in the app's window, each in a tab. In library mode only the first |
 
 - Never estimate a size from a picture: measure it
