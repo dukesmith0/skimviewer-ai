@@ -24,7 +24,8 @@ that goes to it, by the same rule for every way, and its own requests may be mis
 To stay fair: the questions of version 2, which has not been run yet, were written by an AI that was asked for what people
 really ask in workshops and forums. It had seen the names of SkimViewer's tools, but chose without trying them. Two, "wall"
 and "weight", are the maintainer's choice. Two, "tolerance" and "material", SkimViewer could not
-answer when they were written. Because of "material" it now lists the notes of a drawing. Tolerances it still does not read. One,
+answer when they were written. Because of "material" it now lists the notes of a drawing. Tolerances it still does not read.
+So the table also has a line without "material". One,
 "closed mesh", is only yes or no. assets/answers.json is version 1: of its ten questions only the answers are still here, to mark
 it. The answers come from formulas, from NIST's drawings and from what we made, never from SkimViewer, and this script marks
 them. Model, prompt, files and time limit are the same for all. If a question has to change, raise VERSION, and compare only
@@ -40,7 +41,8 @@ HERE = Path(__file__).resolve().parent
 VERSION, MODEL, EFFORT, LIMIT = 2, "claude-haiku-5-5", "medium", 900  # seconds, enough to install a CAD library first. Whoever needs longer has no answer
 PI, NOT, YES, NO = math.pi, "not available", ["yes", "true"], ["no", "false"]
 OUTLINE = 90 * 60 - 50 - 300 * (1 - PI / 4) - 49 * PI  # of the plate in models/make.py, less its four small holes
-HINGE = r"hinges?( joint| assembly)?( with .*)?$"  # a hinge pin is no hinge
+HINGE = r"(?<!with )(?<!with a )(?<!for )(?<!for a )hinges?(?! ?(?:joint |assembly )?(?:pin|lea[fv]|half|arm|knuckle|plate|bracket|mount|block|part|component|cover|base))"  # a hinge pin is no hinge
+GRADE = r"^(?!.*304 ?l\b).*?(?<!\d)304"  # 304L is another steel
 # How far off a number may be, where 0.5 % would let a likely wrong answer pass. Counts are exact
 MARGIN = {"count": 0, "m8x25": 0, "m6x30": 0, "m6_nut": 0, "pieces": 0,
           "mass_g": 0.5,  # by hand with the cut corner forgotten: 347.3
@@ -76,7 +78,7 @@ QUESTIONS = {
     "weight": (["bearing_with_shaft.step"], "The bearing block is made of aluminium (2.70 g/cm3) and the shaft of steel (7.85 g/cm3). What do the two weigh together, in grams?",
                {"mass_g": 2.70e-3 * (12 * OUTLINE + 324 * PI * 28 - 100 * PI * 40) + 7.85e-3 * PI * 9.6**2 * 60}, "several steps"),
     "revision": (["40-1180_A.step", "40-1180_B.step"], "The supplier says that in revision B only the big bore went from 47 to 52 mm. Is that really the only change? If not, what else moved, and by how many mm?",
-                 {"only_change": NO, "moved": ["holes?", "counter ?bore[sd]?"], "by_mm": 3}, "several steps"),
+                 {"only_change": NO, "moved": ["holes?", "(counter|screw|bolt|mounting|fixing|clearance|small) ?bore[sd]?"], "by_mm": 3}, "several steps"),
     "pocket": (["40-1180_A.step"], "What is the biggest end mill diameter that still gets into the corners of the large pocket, and how deep does it have to reach?",
                {"cutter_mm": 8, "depth_mm": 28}, "several steps"),
     "collision": (["V-208.step"], "Before I release this jig: do any parts run into each other? If so, which screw is it and by how many mm is it too long?",
@@ -92,7 +94,7 @@ QUESTIONS = {
     "tolerance": (["nist_ftc_06_asme1_ap242-e2.stp"], "I measured 0.425 inch on one of the four counterbored mounting holes in the base, on the through hole, not the counterbore. Is that within the tolerance in this file, and what is the largest size allowed?",
                   {"within": NO, "max_in": 0.423}, "several steps"),
     "material": (["nist_ftc_09_asme1_ap242-e1.stp"], "Does this file say what material the plate is made of? If so, which grade?",
-                 {"stated": YES, "grade": ["[a-z]*304"]}, "simple"),
+                 {"stated": YES, "grade": [GRADE]}, "simple"),
 }
 
 # The ten questions of version 1: only their answers, to mark assets/answers.json and runs of that version
@@ -111,7 +113,7 @@ VERSION_1 = {
 
 
 def right(answer, want, within=0.005):
-    answer = str(answer).strip().lower().replace("_", " ")
+    answer = re.sub(r"\b(is|does|has|was)n['\u2019]t\b", r"\1 not", str(answer).strip().lower().replace("_", " "))
     lead = f"(?:{ID}|{IN_LIST})" if isinstance(want, list) else ID
     in_brackets = r"[(\[]((?:[^()\[\]]|\([^()]*\))*)[)\]]"
     answer = re.sub(rf"^{lead}(?:\s*(?:,|and)\s*{ID})*\s*(?:{in_brackets}|[:,=]\s*)", r"\1", answer)  # "b31 (M8x30)" says M8x30
@@ -124,11 +126,14 @@ def right(answer, want, within=0.005):
         return bool(unknown)
     if isinstance(want, list) and NOT in want:  # "no" or not stated, but no thread named
         return not re.search(r"\byes\b|\bm ?\d", answer) and bool(unknown or re.search(r"\b(no|not|none|false|unspecified|unstated|undefined|nothing)\b", answer))
+    if want == NO:  # "not watertight" says no, but "not verified" and "not enough information" say nothing
+        said = re.search(r"\bnot (\w+ ){0,2}(closed|watertight|enough|sufficient|within|only)\b(?! (information|info|data))", answer) or not unknown and re.search(r"\b(no|false)\b", re.split(r"\bnot\b", answer)[0])
+        return bool(said) and not re.search(r"\b(yes|true)\b", answer)
     if isinstance(want, list):
         answer = re.split(r"\bnot\b", answer.replace("-", " "))[0].strip()
         return not unknown and any(re.search(rf"\b(?:{w})\b", answer) for w in want)
     answer = re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", answer)  # 77 514.33 is one number
-    number = re.search(r"-?\d[\d,]*\.?\d*(?:e[-+]?\d+)?", answer)
+    number = re.search(r"(?:\d[\d,]*\.?\d*|\.\d+)(?:e[-+]?\d+)?", answer)  # none is negative: a minus only says in which direction
     ranged = number and re.match(r"\s*(?:mm\S*\s*)?(?:-|\u2013|\u2014|\.\.+|\u2026|to\b)\s*-?\.?\d", answer[number.end():])  # 0.15-0.65 is no number
     return bool(number) and not ranged and not unknown and abs(float(number[0].replace(",", "")) - want) <= within * abs(want)
 
@@ -136,6 +141,7 @@ def right(answer, want, within=0.005):
 def answer_in(text, want):
     """The last JSON object in what the AI said that has the wanted keys, or else the last one."""
     wanted, done, best, last = {key.split(" (")[0].lower() for key in want}, 0, {}, {}
+    text = re.sub(r"(:\s*-?)\.(?=\d)", r"\g<1>0.", text)  # .423 is a number to people, but not to JSON
     for at in (m.start() for m in re.finditer(r"\{", text)):
         try:
             value, end = json.JSONDecoder().raw_decode(text, at)
@@ -187,6 +193,13 @@ def check():
         ("printer", fits("yes", 117.4), 1), ("printer", fits("Yes, it fits", "117.37 mm"), 1), ("printer", fits("yes", 110), 0), ("printer", fits("yes", 124), 0), ("printer", fits("no", 117.4), 0),
         ("filament", pla("no", 152.2), 1), ("filament", pla("no, 12 g short", "152.21 g"), 1), ("filament", pla("yes", 45), 0), ("filament", pla("no", 122.8), 0),
         ("closed mesh", {"watertight": "no"}, 1), ("closed mesh", {"watertight": False}, 1), ("closed mesh", {"watertight": "no, it has open edges"}, 1),
+        *[("closed mesh", {"watertight": said}, 1) for said in ("not watertight", "not closed", "it isn't watertight", "not fully closed")],
+        *[("closed mesh", {"watertight": said}, 0) for said in ("not verified", "not enough information", "yes, not open", "true", "cannot tell")],
+        ("filament", pla("not enough", 152.2), 1), ("filament", pla("not enough data", 152.2), 0), ("tolerance", within("not within tolerance", ".423"), 1), ("tolerance", within("within tolerance", 0.423), 0),
+        ("tolerance", within("no", ".423 in"), 1), ("tolerance", within("no", ".425"), 0), ("revision", moved("not the only change", "mounting bore", -3), 1), ("revision", moved("no", "main bore", 3), 0),
+        *[("what is it", piece(said, 3), 1) for said in ("hinge consisting of two leaves and a pin", "hinge - two leaves and a pin", "butt hinge, 3 parts")],
+        *[("what is it", piece(said, 3), 0) for said in ("bracket with hinge", "bracket with a hinge", "hinge leaf", "hinge-pin", "hinge plate")],
+        *[("material", matter("yes", said), 0) for said in ("304/304L", "304 L", "304 or 316", "1304")],
         ("printer", fits(NOT, 117.4), 0), ("filament", pla(NOT, 152.2), 0), ("material", matter(NOT, 304), 0),
         ("screws to order", screws(35.1, 30, 30), 0), ("what is it", piece("b1 (hinge)", "3"), 1), ("what is it", piece("hinge", 3.01), 0),
         ("closed mesh", {"watertight": "yes"}, 0), ("closed mesh", {"watertight": "yes, it looks closed"}, 0), ("closed mesh", {"watertight": NOT}, 0),
@@ -200,6 +213,7 @@ def check():
     ]
     for name in QUESTIONS:
         assert {good for n, _, good in cases if n == name} == {0, 1}, name
+    assert answer_in('{"within": "no", "max_in": .423}', QUESTIONS["tolerance"][2]) == within("no", 0.423)
     for name, said, good in cases:
         assert mark(name, said) == bool(good), (name, said)
     size = {"x_mm": 90, "y_mm": 60, "z_mm": 40}
@@ -448,9 +462,10 @@ def show(rows, version):
     good = [r for r in rows if "error" not in r]
     ways = dict.fromkeys(r["way"] for r in rows)
     levels = [level for level in LEVELS if any(r.get("level") == level for r in rows)]  # version 1 had none
-    for name in [*dict.fromkeys(r["question"] for r in rows), *levels, "all"]:
+    apart = ["all but material"] if any(r["question"] == "material" for r in rows) else []  # SkimViewer learned to list notes because of it
+    for name in [*dict.fromkeys(r["question"] for r in rows), *levels, "all", *apart]:
         for way in ways:
-            some = [r for r in good if r["way"] == way and name in (r["question"], r.get("level"), "all")]
+            some = [r for r in good if r["way"] == way and (name in (r["question"], r.get("level"), "all") or name in apart and r["question"] != "material")]
             full = [r for r in some if "steps" in r]
             if full:
                 seen = [r for r in some if "requests" in r]  # older results have neither

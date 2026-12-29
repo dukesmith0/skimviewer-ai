@@ -7,7 +7,7 @@ description: Measure, check, compare, cut and draw STEP and STL files with the s
 
 | Command | Answers |
 |---|---|
-| `skimview inspect FILE` | Size, volume, bodies, faces by type, features. Start here. `--expand parts`, `bodies`, `features`, `radii`, `file` or `metadata` lists one group. `metadata` is everything the file says in words: approvals, revisions, dates, people, materials, custom properties. `--density 2700` (kg/m³) gives the mass, if somebody told you the density |
+| `skimview inspect FILE` | Size, volume, bodies, faces by type, features. Start here. `--expand parts`, `bodies`, `features`, `radii`, `file` or `metadata` lists one group. `metadata` is everything the file says in words: notes, approvals, revisions, dates, people, materials, custom properties. `--density 2700` (kg/m³) gives the mass, if somebody told you the density |
 | `skimview find FILE --feature hole` | Holes with their sizes. Also `--feature fillet`, `chamfer` or `pocket`. Without it, faces with their IDs: by `--type cylinder`, `--radius MM` (half of a diameter), `--body b3` or `--next-to b3.f17` |
 | `skimview measure FILE b1.f3` | One item, or with a second one how the two lie to each other |
 | `skimview section FILE 0,0,1,10` | What a plane cuts: its normal, then its distance from the origin |
