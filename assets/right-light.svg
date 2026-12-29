@@ -2,21 +2,25 @@
 <title>How many answers are right, and how fast they come</title>
 <rect width="760" height="416" rx="8" fill="#ffffff"/>
 <text x="16" y="28" font-size="16" fill="#191919" font-weight="600">How many answers are right, and how fast they come</text>
-<text x="16" y="48" font-size="12" fill="#666666">Claude Haiku 5.5 at medium effort, 10 questions about CAD files, 5 times each. The closer to the top left, the better</text>
-<text x="16" y="80" font-size="12" fill="#191919" font-weight="600">Right answers, of 50</text>
+<text x="16" y="48" font-size="12" fill="#666666">Claude Haiku 5.5 at medium effort, 14 questions about CAD files, 5 times each. The closer to the top left, the better</text>
+<text x="16" y="80" font-size="12" fill="#191919" font-weight="600">Right answers, of 70</text>
 <text x="48" y="400" font-size="12" fill="#191919" font-weight="600">Seconds until the answer, median</text>
 <path d="M48 356.0H736" stroke="#c2c2c2" stroke-width="1"/>
 <text x="16" y="360.0" font-size="12" fill="#666666">0</text>
-<path d="M48 304.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
-<text x="16" y="308.0" font-size="12" fill="#666666">10</text>
-<path d="M48 252.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
-<text x="16" y="256.0" font-size="12" fill="#666666">20</text>
-<path d="M48 200.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
-<text x="16" y="204.0" font-size="12" fill="#666666">30</text>
-<path d="M48 148.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
-<text x="16" y="152.0" font-size="12" fill="#666666">40</text>
+<path d="M48 318.9H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="322.9" font-size="12" fill="#666666">10</text>
+<path d="M48 281.7H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="285.7" font-size="12" fill="#666666">20</text>
+<path d="M48 244.6H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="248.6" font-size="12" fill="#666666">30</text>
+<path d="M48 207.4H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="211.4" font-size="12" fill="#666666">40</text>
+<path d="M48 170.3H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="174.3" font-size="12" fill="#666666">50</text>
+<path d="M48 133.1H736" stroke="#c2c2c2" stroke-width="0.5"/>
+<text x="16" y="137.1" font-size="12" fill="#666666">60</text>
 <path d="M48 96.0H736" stroke="#c2c2c2" stroke-width="0.5"/>
-<text x="16" y="100.0" font-size="12" fill="#666666">50</text>
+<text x="16" y="100.0" font-size="12" fill="#666666">70</text>
 <text x="44.7" y="376" font-size="12" fill="#666666">0</text>
 <text x="159.4" y="376" font-size="12" fill="#666666">5</text>
 <text x="270.7" y="376" font-size="12" fill="#666666">10</text>
@@ -24,10 +28,8 @@
 <text x="500.1" y="376" font-size="12" fill="#666666">20</text>
 <text x="614.7" y="376" font-size="12" fill="#666666">25</text>
 <text x="729.4" y="376" font-size="12" fill="#666666">30</text>
-<circle cx="180.9" cy="106.4" r="7" fill="#257de0"/>
-<text x="194.9" y="110.4" font-size="12" fill="#191919" font-weight="600">AI with SkimViewer: 48 of 50, 5.8 s</text>
-<circle cx="593.5" cy="168.8" r="7" fill="#a6a6a6"/>
-<text x="607.5" y="172.8" font-size="12" fill="#191919">AI alone: 36 of 50, 24 s</text>
-<circle cx="152.1" cy="314.4" r="7" fill="#a6a6a6"/>
-<text x="166.1" y="318.4" font-size="12" fill="#191919">AI with a picture: 8 of 50, 4.5 s</text>
+<circle cx="228.4" cy="148.0" r="7" fill="#257de0"/>
+<text x="242.4" y="152.0" font-size="12" fill="#191919" font-weight="600">AI with SkimViewer: 56 of 70, 7.9 s</text>
+<circle cx="577.0" cy="140.6" r="7" fill="#a6a6a6"/>
+<text x="591.0" y="144.6" font-size="12" fill="#191919">AI alone: 58 of 70, 23 s</text>
 </svg>

@@ -27,8 +27,8 @@ and "weight", are the maintainer's choice. Two, "tolerance" and "material", Skim
 answer when they were written. Because of "material" it now lists the notes of a drawing. Tolerances it still does not read.
 So the table also has a line without "material". One,
 "closed mesh", is only yes or no. Which of SkimViewer's texts for an AI help was tried with 56 sessions on these same questions,
-before the first run that is published. That favors SkimViewer a little. assets/answers.json is version 1: of its ten questions only the answers are still here, to mark
-it. The answers come from formulas, from NIST's drawings and from what we made, never from SkimViewer, and this script marks
+before the first run that is published. That favors SkimViewer a little. assets/answers.json has the answers to version 2, assets/answers-1.json
+those to version 1. Of its ten questions only the right answers are still here, to mark them. The answers come from formulas, from NIST's drawings and from what we made, never from SkimViewer, and this script marks
 them. Model, prompt, files and time limit are the same for all. If a question has to change, raise VERSION, and compare only
 results of the same one. No file of anybody's own is used, because the AI's provider gets to see them.
 
@@ -99,7 +99,7 @@ QUESTIONS = {
                  {"stated": YES, "grade": [GRADE]}, "simple"),
 }
 
-# The ten questions of version 1: only their answers, to mark assets/answers.json and runs of that version
+# The ten questions of version 1: only their answers, to mark assets/answers-1.json
 VERSION_1 = {
     "size and volume": {"x_mm": 90, "y_mm": 60, "z_mm": 40, "volume_mm3": 12 * OUTLINE + 324 * PI * 28 - 100 * PI * 40},
     "holes": {"count": 30, "diameter_mm": 14},
@@ -287,9 +287,9 @@ def check():
     assert not named(got("stp\nother.txt"), {"stp"}, temp), "a listing of bare names"
     assert not named([{"type": "user", "message": {"content": str(temp / "stp")}}], {"stp"}, temp), "what is said to a sub-agent"
     assert not named(gave(f"ls '{temp.as_posix()}/session-abc'"), {"session-abc"}, temp), "another session's own folder"
-    run = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))
-    published = run["sessions"]
-    changed = [r for r in published if mark(r["question"], r["said"], run["version"]) != r["right"]]
+    runs = [json.loads((HERE.parent / "assets" / name).read_text("utf-8")) for name in ("answers.json", "answers-1.json")]
+    published = [(r, run["version"]) for run in runs for r in run["sessions"]]
+    changed = [r for r, version in published if mark(r["question"], r["said"], version) != r["right"]]
     assert not changed, changed
     print("the marking is right, and all", len(published), "published answers keep their marks")
 
