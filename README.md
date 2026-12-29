@@ -22,7 +22,7 @@ Ten questions about CAD files, five times each, to the same AI: alone with its n
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 48 of 50 with 34,091 tokens with SkimViewer, 36 with 108,333 alone, 8 with 7,380 with a picture" src="assets/tokens-light.svg"></picture>
 
-[The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
+These are the answers to version 1 of the test. Version 2 has four more questions, on what an object is and what a file says about itself, and has not been run yet. [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
 
 - **Both misses are a tolerance** that is written in the file. SkimViewer cannot read those yet, and the AI said "not available". Alone, it never found the tolerance, and twice gave a wrong value for another question
 - **A picture is quick,** but mostly the AI cannot tell from it, and says so
@@ -117,6 +117,7 @@ Or copy the folder [`plugins/cli/skills/skimview`](plugins/cli/skills/skimview) 
 | Command | Does |
 |---|---|
 | `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Runs the commands of the skill and checks what its table says about them. Seconds |
-| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The ten questions, 5 times in 3 ways. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0) |
+| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The 14 questions, 5 times in 3 ways. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0) |
+| `python tests/questions.py marks` | Checks how that test marks answers. Asks no AI |
 
 MIT license.
