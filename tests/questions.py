@@ -8,10 +8,11 @@ with one picture of 512 px, and with its normal tools and SkimViewer.
 
 Every question is a session of its own, as people ask, in a Claude Code as it is right after installing: its own system
 prompt and tools, and of whoever runs this no settings, CLAUDE.md, memory, plugins, skills or servers. Each session has one
-folder in the temp folder, with the question's files, a Python of its own and its TEMP, and all of it goes after the session,
-with what it installed and wrote. Git Bash's /tmp is still the temp folder of this PC: what is new there and was named by a
-session, in what it gave its tools, is removed when the sessions that run with it have ended, and the result says which.
-The ways differ only in the files and in our server.
+folder in the temp folder, with the question's files, a Python of its own, its TEMP and a Git of its own, and all of it goes
+after the session, with what it installed and wrote. Git Bash takes /tmp from the TEMP of the first of its processes, one
+installation for all: only with a Git of its own, hard links to a copy made once for the run, is /tmp each session's own.
+What is new in the temp folder or in \\tmp, which is /tmp to Python and Write, and is named in a session's log, is removed when
+the sessions that run with it have ended, and the result says which. The ways differ only in the files and in our server.
 Seconds, tokens (with those of sub-agents) and dollars are what Claude Code reports. Steps, requests to the AI and failed
 calls are counted from its events, in which requests of sub-agents may be missing. Two or more programs, such as the last
 release and a new build, take turns: that is how to tell whether a change helped. Every try of a session is saved whole, in a
@@ -30,7 +31,7 @@ results of the same one. No file of anybody's own is used, because the AI's prov
 
 It uses the plan of whoever is signed in to Claude Code, and its sessions run on this PC, with the web and with Python. FOLDER is NIST-PMI-STEP-Files from https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0
 """
-import argparse, datetime, hashlib, itertools, json, math, os, random, re, shutil, statistics, subprocess, sys, tempfile, threading
+import argparse, atexit, datetime, hashlib, itertools, json, math, os, random, re, shutil, statistics, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -39,6 +40,13 @@ VERSION, MODEL, EFFORT, LIMIT = 2, "claude-haiku-5-5", "medium", 900  # seconds,
 PI, NOT, YES, NO = math.pi, "not available", ["yes", "true"], ["no", "false"]
 OUTLINE = 90 * 60 - 50 - 300 * (1 - PI / 4) - 49 * PI  # of the plate in models/make.py, less its four small holes
 HINGE = r"hinges?( joint| assembly)?( with .*)?$"  # a hinge pin is no hinge
+# How far off a number may be, where 0.5 % would let a likely wrong answer pass. Counts are exact
+MARGIN = {"count": 0, "m8x25": 0, "m6x30": 0, "m6_nut": 0, "pieces": 0,
+          "mass_g": 0.5,  # by hand with the cut corner forgotten: 347.3
+          "max_in": 0.0005}  # the measured size is 0.425
+# An ID, ours or of the STEP file, only says where: what stands after it is the answer. A number in a list does so before a word
+ID = r"(?:(?:body|face|edge|part|solid) )?(?:#\d+|b\d+(?:\.[fe]\d+(?:\s*(?:-|to)\s*[fe]?\d+)?)?)"
+IN_LIST = r"(?:(?:body|part|item|no\.?|number) )?\d{1,2}"
 LEVELS = "simple", "middle", "several steps"
 
 # How a session is started. auto is what a fresh Claude Code starts in on a terminal, but not with -p. No rule allows anything
@@ -52,15 +60,16 @@ KEPT = ("SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PATHEXT OS USERPROFILE HOMEDRIVE 
 LOCK = threading.Lock()
 ROOM, LEFT = "session-", set()  # how a session's folder begins, and what sessions left elsewhere in the temp folder
 
-# Files, the question, the answer to each part and how hard it is. An answer is a number (right within 0.5 %, a count exactly) or
-# patterns of which one must be in what is said first, in small letters and with spaces for hyphens.
+# Files, the question, the answer to each part and how hard it is. An answer is a number (right within 0.5 %, or within MARGIN) or
+# patterns of which one must be in what is said first, in small letters and with spaces for hyphens. With NOT among them the file
+# states nothing, and every way of saying so is right.
 QUESTIONS = {
     "stock": (["nist_ctc_01_asme1_ap242-e1.stp"], "I need to order a block of material for this part. What are its overall length, width and height in mm, without any machining allowance?",
               {"length": 800, "width": 450, "height": 150}, "simple"),
     "screws to order": (["V-208.step"], "We're building five of these. How many M8x25 screws, M6x30 screws and M6 nuts do I have to order in total?",
                         {"m8x25": 35, "m6x30": 30, "m6_nut": 30}, "middle"),
     "blind holes": (["40-1180_A.step"], "There are four small blind holes in one end face of this housing. Does the file say what thread goes in them, and what diameter are they drawn at?",
-                    {"thread_in_file": NO, "diameter_mm": 6.8}, "middle"),
+                    {"thread_in_file": [*NO, NOT], "diameter_mm": 6.8}, "middle"),
     "wall": (["bearing.step"], "How thin is the wall at its thinnest between one of the small holes and the outer edge of this part, in mm?",
              {"wall_mm": 10 / math.sqrt(2) - 3.5}, "several steps"),  # from the hole to the corner that is cut off
     "weight": (["bearing_with_shaft.step"], "The bearing block is made of aluminium (2.70 g/cm3) and the shaft of steel (7.85 g/cm3). What do the two weigh together, in grams?",
@@ -101,13 +110,19 @@ VERSION_1 = {
 
 
 def right(answer, want, within=0.005):
-    answer = re.split(r"[;(]|,(?!\d| \d{4})|(?<!\bapprox)(?<!\bca)\.(?:\s|$)", str(answer).strip().lower().replace("_", " "))[0].strip()  # what is said first counts, not the remarks after it
+    answer = str(answer).strip().lower().replace("_", " ")
+    lead = f"(?:{ID}|{IN_LIST})" if isinstance(want, list) else ID
+    in_brackets = r"[(\[]((?:[^()\[\]]|\([^()]*\))*)[)\]]"
+    answer = re.sub(rf"^{lead}(?:\s*(?:,|and)\s*{ID})*\s*(?:{in_brackets}|[:,=]\s*)", r"\1", answer)  # "b31 (M8x30)" says M8x30
+    answer = re.split(r"[;(]|,(?!\d| \d{4})|(?<!\bapprox)(?<!\bca)\.(?:\s|$)", answer)[0].strip()  # what is said first counts, not the remarks after it
     first, *others = re.split(r"\bor\b", answer)
     if others:  # alternatives: right only if each would be. Where no value is the answer, words may go on, but no number
         return all(right(a, want, within) for a in [first, *(a for a in others if want != NOT or re.search(r"\d", a))])
     unknown = re.match(r"\D*?(unavailable|not (available|stated|specified|given|known|verified|enough|in the file|determin|closed|watertight)|n/a|cannot|can't|unknown|undefined|no (reliable|information)|none|null)", answer)
     if want == NOT:
         return bool(unknown)
+    if isinstance(want, list) and NOT in want:  # "no" or not stated, but no thread named
+        return not re.search(r"\byes\b|\bm ?\d", answer) and bool(unknown or re.search(r"\b(no|not|none|false|unspecified|unstated|undefined|nothing)\b", answer))
     if isinstance(want, list):
         answer = re.split(r"\bnot\b", answer.replace("-", " "))[0].strip()
         return not unknown and any(re.search(rf"\b(?:{w})\b", answer) for w in want)
@@ -137,7 +152,7 @@ def mark(name, said, version=VERSION):
     """Whether every part of an answer is right. An AI may leave out what is in brackets in the name of a part."""
     want = VERSION_1[name] if version == 1 else QUESTIONS[name][2]
     given = {key.split(" (")[0].strip().lower(): value for key, value in said.items()} if isinstance(said, dict) else {}
-    return all(right(given.get(key.split(" (")[0], ""), value, 0 if key == "count" else 0.005) for key, value in want.items())
+    return all(right(given.get(key.split(" (")[0], ""), value, MARGIN[key] / value if key in MARGIN else 0.005) for key, value in want.items())
 
 
 def check():
@@ -153,20 +168,31 @@ def check():
         ("screws to order", screws(35, "30", "30 nuts"), 1), ("screws to order", screws(40, 30, 30), 0), ("screws to order", screws(7, 6, 6), 0),
         ("blind holes", bore("no", "6.8 mm"), 1), ("blind holes", bore(False, 6.8), 1), ("blind holes", bore("no, M8 would be a guess", 6.8), 1),
         ("blind holes", bore("yes, M8", 6.8), 0), ("blind holes", bore("M8", 6.8), 0), ("blind holes", bore("no", 8), 0),
+        *[("blind holes", bore(said, 6.8), 1) for said in (NOT, "not stated", "none", "not in the file", "Not specified in the file", "not mentioned", "unspecified",
+                                                            "no thread is stated", "none (M8 would fit)", None, "b1.f5: not stated")],
+        *[("blind holes", bore(said, 6.8), 0) for said in ("yes", True, "M6", "tap drill for M8, not stated", "")],
         ("wall", {"wall_mm": 3.57}, 1), ("wall", {"wall_mm": "3.571 mm"}, 1), ("wall", {"wall_mm": 6.5}, 0), ("wall", {"wall_mm": 7.07}, 0),
-        ("weight", {"mass_g": 345.66}, 1), ("weight", {"mass_g": "345.7 g"}, 1), ("weight", {"mass_g": 256.2}, 0), ("weight", {"mass_g": 209.3}, 0), ("weight", {"mass_g": 744.8}, 0),
+        ("weight", {"mass_g": 345.66}, 1), ("weight", {"mass_g": "345.7 g"}, 1), ("weight", {"mass_g": 346}, 1), ("weight", {"mass_g": 347.3}, 0), ("weight", {"mass_g": 256.2}, 0), ("weight", {"mass_g": 209.3}, 0), ("weight", {"mass_g": 744.8}, 0),
         ("revision", moved("no", "screw hole", 3), 1), ("revision", moved("No", "one of the six counterbores (and its hole)", "3 mm"), 1), ("revision", moved(False, "a 6.6 mm mounting hole", 3), 1),
+        ("revision", moved(NOT, "screw hole", 3), 0), ("revision", moved("no", "b1.f12 (screw hole)", 3), 1), ("revision", moved("no", "b1.f12-f15 (screw hole)", 3), 1),
+        ("revision", moved("no", "#1234 (screw hole)", 3), 1), ("revision", moved("no", "b1.f12, b1.f13 (counterbored hole)", 3), 1), ("revision", moved("no", "b1.f12 (the pocket)", 3), 0),
         ("revision", moved("yes", NOT, NOT), 0), ("revision", moved("no", "big bore", 5), 0), ("revision", moved("no", "pocket", 3), 0), ("revision", moved("yes, only the bore", "hole", 3), 0),
+        ("pocket", pocket("b1.f3 (8 mm)", "face b1.f7: 28"), 1), ("pocket", pocket("b1.f8 (4)", 28), 0), ("pocket", pocket("8 (2 x radius 4)", 28), 1),
         ("pocket", pocket(8, "28 mm"), 1), ("pocket", pocket(4, 28), 0), ("pocket", pocket(8, 40), 0),
         ("collision", hit("yes", "M8x30", 2), 1), ("collision", hit(True, "ISO 4762 M8 x 30", "2 mm"), 1), ("collision", hit("yes", "M8\u00d730", 2), 1), ("collision", hit("yes", "M8x30mm", 2), 1),
-        ("collision", hit("yes", "M8x25", 5), 0), ("collision", hit("no", NOT, NOT), 0), ("collision", hit("yes", "M8", 2), 0), ("collision", hit("yes", "M6x30", 2), 0),
+        *[("collision", hit("yes", said, 2), 1) for said in ("b31 (ISO 4762 M8x30)", "body 31: ISO 4762 M8x30", "b31, ISO 4762 M8x30", "#1234 (M8x30)", "31 (M8x30)", "part 31 (ISO 4762 M8x30)", "b31 [M8x30]")],
+        *[("collision", hit("yes", said, 2), 0) for said in ("b31 (M8x25)", "b31", "31 (M8x25)", "M8x25 (b31, not M8x30)", "M6x30 (M8x30 is next to it)")],
+        ("collision", hit(NOT, "M8x30", 2), 0), ("collision", hit("yes", "M8x30", "2.005"), 1), ("collision", hit("yes", "M8x25", 5), 0), ("collision", hit("no", NOT, NOT), 0), ("collision", hit("yes", "M8", 2), 0), ("collision", hit("yes", "M6x30", 2), 0),
         ("printer", fits("yes", 117.4), 1), ("printer", fits("Yes, it fits", "117.37 mm"), 1), ("printer", fits("yes", 110), 0), ("printer", fits("yes", 124), 0), ("printer", fits("no", 117.4), 0),
         ("filament", pla("no", 152.2), 1), ("filament", pla("no, 12 g short", "152.21 g"), 1), ("filament", pla("yes", 45), 0), ("filament", pla("no", 122.8), 0),
         ("closed mesh", {"watertight": "no"}, 1), ("closed mesh", {"watertight": False}, 1), ("closed mesh", {"watertight": "no, it has open edges"}, 1),
+        ("printer", fits(NOT, 117.4), 0), ("filament", pla(NOT, 152.2), 0), ("material", matter(NOT, 304), 0),
+        ("screws to order", screws(35.1, 30, 30), 0), ("what is it", piece("b1 (hinge)", "3"), 1), ("what is it", piece("hinge", 3.01), 0),
         ("closed mesh", {"watertight": "yes"}, 0), ("closed mesh", {"watertight": "yes, it looks closed"}, 0), ("closed mesh", {"watertight": NOT}, 0),
         *[("what is it", piece(said, 3), 1) for said in ("hinge", "Hinge.", "butt hinge", "door hinge with pin", "hinge assembly", "hinge (two leaves and a pin)", "hinge or door hinge")],
         *[("what is it", piece(said, 3), 0) for said in ("bracket", "mounting plate", "part", "assembly", "hinge pin", "not a hinge", "hinge or bracket", NOT)],
         ("what is it", piece("hinge", 2), 0),
+        ("tolerance", within("no", 0.425), 0), ("tolerance", within("no", 0.4234), 1), ("tolerance", within("no", 0.4236), 0), ("tolerance", within("no", 0.422), 0), ("tolerance", within(NOT, 0.423), 0),
         ("tolerance", within("no", 0.423), 1), ("tolerance", within("No, it is over", "0.423 in"), 1), ("tolerance", within("yes", 0.435), 0), ("tolerance", within("no", 0.435), 0), ("tolerance", within("yes", 0.423), 0),
         *[("material", matter("yes", said), 1) for said in (304, "304 (stainless)", "AISI 304", "SS304", "304 SST")],
         *[("material", matter("yes", said), 0) for said in ("316", "304L", "ASTM A240", "stainless steel")], ("material", matter("no", NOT), 0),
@@ -201,7 +227,7 @@ def check():
         assert answer_in(text, two).get("b") == want, text
     assert answer_in("no object {here}", two) == {}
     os.environ["NAME_TOKEN"] = "made up"
-    assert "NAME_TOKEN" not in clean(Path("home")), "a variable of this PC gets into a session"
+    assert "NAME_TOKEN" not in clean(Path("home"), Path("git")), "a variable of this PC gets into a session"
     del os.environ["NAME_TOKEN"]
     said = lambda id, *blocks: {"type": "assistant", "message": {"id": id, "content": list(blocks)}}
     call, back = {"type": "tool_use", "name": "Read"}, lambda bad: {"type": "user", "message": {"content": [{"type": "tool_result", "is_error": bad}]}}
@@ -224,12 +250,18 @@ def check():
     assert loaded({**fine, "permissionMode": "default"}, [])[1], "a session that would be refused what a fresh one may do"
     temp = Path("C:/Users/x/AppData/Local/Temp")  # what of it is removed after a session
     gave = lambda text: [{"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {"command": text}}]}}]
-    for text in ["mkdir -p /tmp/stp && cd /tmp/stp", r"python C:\Users\x\AppData\Local\Temp\stp\a.py", "ls /c/users/x/appdata/local/temp/STP", r"open('C:\\Users\\x\\AppData\\Local\\Temp\\stp')"]:
+    for text in [r"python C:\Users\x\AppData\Local\Temp\stp\a.py", "mkdir -p /c/Users/x/AppData/Local/Temp/stp", "ls /c/users/x/appdata/local/temp/STP", r"open('C:\\Users\\x\\AppData\\Local\\Temp\\stp')"]:
         assert named(gave(text), {"stp"}, temp) == ["stp"], text
-    for text in ["mkdir stp", "cd /tmp && ls", "cat /tmp/stp.txt", "cat /tmp/stp_2", "ls C:/Users/x/AppData/Local/stp"]:
+    for text in ["mkdir stp", "mkdir /tmp/stp", "cat /c/Users/x/AppData/Local/Temp/stp.txt", "cat C:/Users/x/AppData/Local/Temp/stp_2", "ls C:/Users/x/AppData/Local/stp"]:
         assert not named(gave(text), {"stp"}, temp), text
-    assert not named([{"type": "user", "message": {"content": [{"type": "tool_result", "content": "/tmp/stp"}]}}], {"stp"}, temp), "what a session only saw"
-    assert not named(gave("ls '/tmp/session-abc'"), {"session-abc"}, temp), "another session's own folder"
+    for text in ["mkdir -p /tmp/stp", r"open('C:\tmp\stp')", "cat /c/tmp/stp"]:
+        assert named(gave(text), {"stp"}, Path("C:/tmp"), ["/tmp"]) == ["stp"], text
+    got = lambda content: [{"type": "user", "message": {"content": [{"type": "tool_result", "content": content}]}}]
+    for content in ["written to C:/Users/x/AppData/Local/Temp/stp", [{"type": "text", "text": r"C:\Users\x\AppData\Local\Temp\stp\a.py"}]]:
+        assert named(got(content), {"stp"}, temp) == ["stp"], content
+    assert not named(got("stp\nother.txt"), {"stp"}, temp), "a listing of bare names"
+    assert not named([{"type": "user", "message": {"content": str(temp / "stp")}}], {"stp"}, temp), "what is said to a sub-agent"
+    assert not named(gave(f"ls '{temp.as_posix()}/session-abc'"), {"session-abc"}, temp), "another session's own folder"
     run = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))
     published = run["sessions"]
     changed = [r for r in published if mark(r["question"], r["said"], run["version"]) != r["right"]]
@@ -302,17 +334,20 @@ def asked(once, way, first, may=lambda: True):
     return None if row is None else {**row, "error": "refused: " + "; ".join(wrong), "refused": refused}
 
 
-def session(name, way, exe, places, log):
+def session(name, way, exe, places, log, git):
     """One question. Returns whether every part of the answer is right, and what it took. Saves all of it in the file log."""
     files, text, want, level = QUESTIONS[name]
-    room, shared = Path(tempfile.mkdtemp(prefix=ROOM)), Path(tempfile.gettempdir())  # the session's own folder, and everybody's
+    room = Path(tempfile.mkdtemp(prefix=ROOM))  # the session's own folder
+    # Where it can leave something outside it: the temp folder, and /tmp as Python and Write read it
+    outside = {Path(tempfile.gettempdir()): (), Path(room.anchor) / "tmp": ("/tmp",)}
     folder, home, temp = room / "question", room / "python", room / "temp"  # only the question's files are in the first
-    server, events, before = {}, [], set(os.listdir(shared))
+    server, events, had = {}, [], {p: set(os.listdir(p)) if p.is_dir() else set() for p in outside}
     # left_in_temp is filled when the session is over, in the one list that every copy of this row has
     out = {"question": name, "level": level, "way": way, "right": False, "seconds": LIMIT, "log": f"{log.parent.name}/{log.name}", "left_in_temp": []}
     try:
         for made in (folder, home, temp):
             made.mkdir()
+        shutil.copytree(git, room / "git", copy_function=os.link)
         for file in files:
             shutil.copy(next(p / file for p in places if (p / file).exists()), folder)
         if way == "picture":
@@ -331,7 +366,7 @@ def session(name, way, exe, places, log):
         # Files, not pipes: a python or skimview that the session leaves running would hold a pipe open, and this script would wait for it
         with tempfile.TemporaryFile() as told, tempfile.TemporaryFile() as complained:
             claude = subprocess.Popen([shutil.which(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=told, stderr=complained, cwd=folder,
-                                      env={**clean(home), "TEMP": str(temp), "TMP": str(temp)})
+                                      env={**clean(home, room / "git"), "TEMP": str(temp), "TMP": str(temp)})
             late = False
             try:
                 claude.communicate(prompt.encode(), timeout=LIMIT)
@@ -368,15 +403,16 @@ def session(name, way, exe, places, log):
         shutil.rmtree(room, ignore_errors=True)
         if room.exists():
             print(f"could not remove all of {room.name} in the temp folder", flush=True)
-        left = named(events, set(os.listdir(shared)) - before, shared)
-        out["left_in_temp"] += [nameless(n) for n in left]
-        with LOCK:
-            LEFT.update(shared / n for n in left)
+        for place, also in outside.items():
+            left = named(events, set(os.listdir(place)) - had[place], place, also) if place.is_dir() else []
+            out["left_in_temp"] += [nameless(n) for n in left]
+            with LOCK:
+                LEFT.update(place / n for n in left)
 
 
-def named(events, new, temp):
-    """Of the new entries of the temp folder, those that the session itself named, as a path in what it gave its tools. What it
-    only saw, such as in a listing, does not count: that may be another program's. Nor does another session's folder."""
+def named(events, new, temp, also=()):
+    """Of the new entries of a folder that sessions share, such as the temp folder, those that the session's log names as a path,
+    in what it gave its tools or got from them. Another session's folder does not count."""
     def texts(value):
         if isinstance(value, str):
             yield value
@@ -384,10 +420,11 @@ def named(events, new, temp):
             for part in value.values() if isinstance(value, dict) else value:
                 yield from texts(part)
 
-    given = [c["input"] for e in events if e.get("type") == "assistant" for c in e["message"]["content"] if c["type"] == "tool_use"]
+    given = [c.get("input") or c.get("content") for e in events if e.get("type") in ("assistant", "user")
+             for c in e["message"]["content"] if isinstance(c, dict) and c["type"] in ("tool_use", "tool_result")]
     given = re.sub(r"\\+", "/", "\n".join(texts(given))).lower()
     windows = temp.as_posix().lower()
-    folders = "|".join(map(re.escape, [windows, "/" + windows.replace(":", ""), "/tmp"]))  # as Windows and as Git Bash write it
+    folders = "|".join(map(re.escape, [windows, "/" + windows.replace(":", ""), *also]))  # as Windows and as Git Bash write it
     return sorted(n for n in new if not n.startswith(ROOM) and re.search(rf"(?:{folders})/{re.escape(n.lower())}(?![\w.~-])", given))
 
 
@@ -402,14 +439,15 @@ def sweep():
     LEFT.clear()
 
 
-def clean(home):
+def clean(home, git):
     """A session's variables, the same for every way: of this PC's only those in KEPT, a search path without SkimViewer, CAD
-    programs and what lies beside claude.exe, and the Python in the folder home, which pip cannot leave by itself."""
+    programs and what lies beside claude.exe, the Git in the folder git, and the Python in the folder home, which pip cannot leave."""
     windows = os.environ["SystemRoot"]
-    path = [str(home / "Scripts"), rf"{windows}\System32", rf"{windows}\System32\WindowsPowerShell\v1.0", windows, str(Path(shutil.which("git")).parent)]
+    path = [str(home / "Scripts"), rf"{windows}\System32", rf"{windows}\System32\WindowsPowerShell\v1.0", windows, str(git / "cmd")]
     kept = {key: os.environ[key] for key in KEPT if key in os.environ}
     # HOME: Git Bash then reads no profile, which could put another Python first
-    return {**kept, **SET, "PATH": os.pathsep.join(path), "HOME": str(home), "VIRTUAL_ENV": str(home), "PIP_CACHE_DIR": str(home / "pip-cache")}
+    return {**kept, **SET, "PATH": os.pathsep.join(path), "HOME": str(home), "VIRTUAL_ENV": str(home), "PIP_CACHE_DIR": str(home / "pip-cache"),
+            "CLAUDE_CODE_GIT_BASH_PATH": str(git / "bin" / "bash.exe")}
 
 
 def middle(rows, key):
@@ -463,12 +501,16 @@ def main():
     if "skimviewer" in args.ways.split(","):
         ways |= {"skimviewer" if i == 0 else f"skimviewer {i + 1}": exe for i, exe in enumerate(args.exe)}
     libraries = "OCP cadquery build123d FreeCAD OCC trimesh meshio steputils gmsh".split()
-    look = subprocess.run([sys.executable, "-c", f"import importlib.util as u; print([m for m in {libraries} if u.find_spec(m)])"], capture_output=True, text=True, env=clean(Path(sys.prefix)), check=True).stdout.strip()
+    installed = next(p for p in Path(shutil.which("git")).parents if (p / "usr/bin/bash.exe").exists())
+    look = subprocess.run([sys.executable, "-c", f"import importlib.util as u; print([m for m in {libraries} if u.find_spec(m)])"], capture_output=True, text=True, env=clean(Path(sys.prefix), installed), check=True).stdout.strip()
     check()
     assert look == "[]", f"this Python has CAD libraries, so the AI alone would not be alone: {look}"
     places = [HERE / "models", args.models / "stl", args.nist]
     for files, *_ in QUESTIONS.values():
         assert all(any((p / f).exists() for p in places) for f in files), files
+    copy = Path(tempfile.mkdtemp(prefix=ROOM))  # what each session's Git is hard links to
+    atexit.register(shutil.rmtree, copy, True)
+    shutil.copytree(installed, copy / "git")
     rows, first = [], {}
     when = datetime.datetime.now()
     logs = args.out / f"{when:%Y-%m-%d-%H%M}"
@@ -487,7 +529,7 @@ def main():
         return not stop
 
     def one(way, turn, name):
-        row = asked(lambda attempt: session(name, way, ways[way], places, logs / f"{turn}_{name}_{way}_{attempt}.log".replace(" ", "-")), way, first, may)
+        row = asked(lambda attempt: session(name, way, ways[way], places, logs / f"{turn}_{name}_{way}_{attempt}.log".replace(" ", "-"), copy / "git"), way, first, may)
         if row and "error" in row:
             stop.append(f"{name}, {way}: {row['error']}")
         return row
