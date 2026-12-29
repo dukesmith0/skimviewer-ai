@@ -22,7 +22,7 @@ Ten questions about CAD files, five times each, to the same AI: alone with its n
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 48 of 50 with 34,091 tokens with SkimViewer, 36 with 108,333 alone, 8 with 7,380 with a picture" src="assets/tokens-light.svg"></picture>
 
-These are the answers to version 1 of the test. Version 2 has four more questions, on what an object is and what a file says about itself, and has not been run yet. [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
+These are the answers to version 1 of the test. Version 2 has 14 other questions, such as what changed between two revisions or whether a part fits a printer, and has not been run yet. [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
 
 - **Both misses are a tolerance** that is written in the file. SkimViewer cannot read those yet, and the AI said "not available". Alone, it never found the tolerance, and twice gave a wrong value for another question
 - **A picture is quick,** but mostly the AI cannot tell from it, and says so

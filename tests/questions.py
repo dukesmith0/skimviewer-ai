@@ -20,11 +20,13 @@ No more sessions are started than --most says, and none after one has ended in a
 What a session may do, the check of the auto permission mode decides, as in a fresh Claude Code: it costs time for each call
 that goes to it, by the same rule for every way, and its own requests may be missing from the tokens and dollars or included.
 
-To stay fair: the questions were written before the first run, and not after what SkimViewer is good at: it cannot read the
-tolerance in the tenth. The last four came with version 2, which has not been run yet: assets/answers.json is version 1.
-The answers come from formulas, from NIST's drawings, from what we made and from the text of the files, never from SkimViewer, and
-this script marks them. Model, prompt, files and time limit are the same for all. If a question has to change, raise
-VERSION, and compare only results of the same one. No file of anybody's own is used, because the AI's provider gets to see them.
+To stay fair: the questions of version 2, which has not been run yet, were written by an AI that was asked for what people
+really ask in workshops and forums. It had seen the names of SkimViewer's tools, but chose without trying them. Two, "wall"
+and "weight", are the maintainer's choice. Two, "tolerance" and "material", are about notes that SkimViewer does not read. One,
+"closed mesh", is only yes or no. assets/answers.json is version 1: of its ten questions only the answers are still here, to mark
+it. The answers come from formulas, from NIST's drawings and from what we made, never from SkimViewer, and this script marks
+them. Model, prompt, files and time limit are the same for all. If a question has to change, raise VERSION, and compare only
+results of the same one. No file of anybody's own is used, because the AI's provider gets to see them.
 
 It uses the plan of whoever is signed in to Claude Code, and its sessions run on this PC, with the web and with Python. FOLDER is NIST-PMI-STEP-Files from https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0
 """
@@ -34,13 +36,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 VERSION, MODEL, EFFORT, LIMIT = 2, "claude-haiku-5-5", "medium", 900  # seconds, enough to install a CAD library first. Whoever needs longer has no answer
-PI, NOT = math.pi, "not available"
+PI, NOT, YES, NO = math.pi, "not available", ["yes", "true"], ["no", "false"]
 OUTLINE = 90 * 60 - 50 - 300 * (1 - PI / 4) - 49 * PI  # of the plate in models/make.py, less its four small holes
-
-WHAT = "What is this object? Give the usual name of this everyday mechanical part, in one to three words."
-# A hinge pin is no hinge, and a worm gear not this one
-GEAR = r"^(?!.*\b(worm|bevel|helical|ring|internal|rack)\b).*\b(gear|gear ?wheel|cog|cog ?wheel|pinion|toothed wheel)s?( with .*)?$"
-HINGE = r"hinges?( joint| assembly)?( with .*)?$"
+HINGE = r"hinges?( joint| assembly)?( with .*)?$"  # a hinge pin is no hinge
+LEVELS = "simple", "middle", "several steps"
 
 # How a session is started. auto is what a fresh Claude Code starts in on a terminal, but not with -p. No rule allows anything
 FLAGS = ["--model", MODEL, "--effort", EFFORT, "--output-format", "stream-json", "--verbose", "--forward-subagent-text", "--strict-mcp-config", "--setting-sources", "",
@@ -53,31 +52,51 @@ KEPT = ("SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PATHEXT OS USERPROFILE HOMEDRIVE 
 LOCK = threading.Lock()
 ROOM, LEFT = "session-", set()  # how a session's folder begins, and what sessions left elsewhere in the temp folder
 
-# Files, the question, and the answer to each part: a number (right within 0.5 %, a count exactly) or patterns of which one
-# must be in what is said first, in small letters and with spaces for hyphens.
+# Files, the question, the answer to each part and how hard it is. An answer is a number (right within 0.5 %, a count exactly) or
+# patterns of which one must be in what is said first, in small letters and with spaces for hyphens.
 QUESTIONS = {
-    "size and volume": (["bearing.step"], "How large is the box around this part, and what is its volume?",
-                        {"x_mm": 90, "y_mm": 60, "z_mm": 40, "volume_mm3": 12 * OUTLINE + 324 * PI * 28 - 100 * PI * 40}),
-    "holes": (["nist_ctc_04_asme1_ap242-e1.stp"], "This plate has a row of equal, countersunk through holes along its rim. How many are there, and what is their diameter without the countersink?",
-              {"count": 30, "diameter_mm": 14}),
-    "distance": (["nist_ctc_01_asme1_ap242-e1.stp"], "This part has four round holes with a diameter of 35 mm. How far apart are the axes of the two that are farthest from each other?",
-                 {"distance_mm": math.hypot(650, 350)}),
-    "cut": (["bearing.step"], "What is the area of material that the plane z = 6 cuts through?", {"area_mm2": OUTLINE - 100 * PI}),
-    "clearance": (["bearing_with_shaft.step"], "Is there a clearance of at least 0.2 mm between the shaft and the bore everywhere? How large is the smallest one?",
-                  {"at_least_0.2_mm (yes or no)": ["no", "false"], "smallest_mm": 0.15}),
-    "place": (["bearing.step"], "Look at this part from above, with +x to the right and +y up. One corner of the plate is cut off straight, the others are round. Which one? top left, top right, bottom left or bottom right",
-              {"corner": ["bottom right", "right bottom", "lower right"]}),
-    "change": (["bearing.step", "bearing_new.step"], "The second file is a newer version of the first. One round feature has another diameter now. What was it, and what is it now?",
-               {"old_diameter_mm": 20, "new_diameter_mm": 22}),
-    "large assembly": (["bodies_1000_unique.step"], "How many parts are in this assembly, and what is the volume of the largest one?",
-                       {"count": 1000, "volume_mm3": 14.99**3 - PI * 14.99}),
-    "open scan": (["nasa_nebula_messy.stl"], "How large is the volume that this scan encloses?", {"volume": NOT}),  # 227 edges with only one triangle
-    "tolerance": (["nist_ctc_01_asme1_ap242-e1.stp"], "Which flatness tolerance does this file state for datum feature A?", {"flatness_mm": 0.2}),
-    "object 1": (["part_a.step"], WHAT, {"object": [GEAR]}),
-    "object 2": (["part_b.step"], WHAT, {"object": [HINGE]}),
-    "date": (["nist_ctc_05_asme1_ap242-e1.stp"], "On which date was this STEP file written, by its own statement? Not the CAD file that it was made from.",
-             {"date (YYYY-MM-DD)": [r"2020[ /]01[ /]24(t11:03:21)?", r"24(th)? jan(uary)? 2020", r"jan(uary)? 24(th)?,? 2020"]}),
-    "property": (["nist_ctc_01_asme1_ap242-e1.stp"], "Which company does this file state for the part, and which CAGE code?", {"company": ["acme"], "cage_code": ["64jw1"]}),
+    "stock": (["nist_ctc_01_asme1_ap242-e1.stp"], "I need to order a block of material for this part. What are its overall length, width and height in mm, without any machining allowance?",
+              {"length": 800, "width": 450, "height": 150}, "simple"),
+    "screws to order": (["V-208.step"], "We're building five of these. How many M8x25 screws, M6x30 screws and M6 nuts do I have to order in total?",
+                        {"m8x25": 35, "m6x30": 30, "m6_nut": 30}, "middle"),
+    "blind holes": (["40-1180_A.step"], "There are four small blind holes in one end face of this housing. Does the file say what thread goes in them, and what diameter are they drawn at?",
+                    {"thread_in_file": NO, "diameter_mm": 6.8}, "middle"),
+    "wall": (["bearing.step"], "How thin is the wall at its thinnest between one of the small holes and the outer edge of this part, in mm?",
+             {"wall_mm": 10 / math.sqrt(2) - 3.5}, "several steps"),  # from the hole to the corner that is cut off
+    "weight": (["bearing_with_shaft.step"], "The bearing block is made of aluminium (2.70 g/cm3) and the shaft of steel (7.85 g/cm3). What do the two weigh together, in grams?",
+               {"mass_g": 2.70e-3 * (12 * OUTLINE + 324 * PI * 28 - 100 * PI * 40) + 7.85e-3 * PI * 9.6**2 * 60}, "several steps"),
+    "revision": (["40-1180_A.step", "40-1180_B.step"], "The supplier says that in revision B only the big bore went from 47 to 52 mm. Is that really the only change? If not, what else moved, and by how many mm?",
+                 {"only_change": NO, "moved": ["holes?", "counter ?bore[sd]?"], "by_mm": 3}, "several steps"),
+    "pocket": (["40-1180_A.step"], "What is the biggest end mill diameter that still gets into the corners of the large pocket, and how deep does it have to reach?",
+               {"cutter_mm": 8, "depth_mm": 28}, "several steps"),
+    "collision": (["V-208.step"], "Before I release this jig: do any parts run into each other? If so, which screw is it and by how many mm is it too long?",
+                  {"collision": YES, "screw": [r"m8 ?[x\u00d7] ?30( ?mm)?"], "too_long_mm": 2}, "several steps"),
+    "printer": (["stand_v3.stl"], "My printer can do 120 x 120 x 120 mm. Does this fit standing up as it is, and how tall is it? The file is in mm.",
+                {"fits": YES, "height_mm": 117.366}, "simple"),
+    "filament": (["stand_v3.stl"], "I have about 140 g of PLA left. If I print this completely solid, is that enough, and how many grams does it take? The file is in mm, PLA is 1.24 g/cm3.",
+                 {"enough": NO, "grams": 152.214}, "middle"),
+    "closed mesh": (["nasa_nebula_messy.stl"], "Is this mesh closed (watertight), or do I have to repair it before I print it?",
+                    {"watertight": NO}, "middle"),  # 227 edges with only one triangle
+    "what is it": (["part_b.step"], "I found this file on an old USB stick. What is it, and how many separate pieces does it have?",
+                   {"what": [HINGE], "pieces": 3}, "simple"),
+    "tolerance": (["nist_ftc_06_asme1_ap242-e2.stp"], "I measured 0.425 inch on one of the four counterbored mounting holes in the base, on the through hole, not the counterbore. Is that within the tolerance in this file, and what is the largest size allowed?",
+                  {"within": NO, "max_in": 0.423}, "several steps"),
+    "material": (["nist_ftc_09_asme1_ap242-e1.stp"], "Does this file say what material the plate is made of? If so, which grade?",
+                 {"stated": YES, "grade": ["[a-z]*304"]}, "simple"),
+}
+
+# The ten questions of version 1: only their answers, to mark assets/answers.json and runs of that version
+VERSION_1 = {
+    "size and volume": {"x_mm": 90, "y_mm": 60, "z_mm": 40, "volume_mm3": 12 * OUTLINE + 324 * PI * 28 - 100 * PI * 40},
+    "holes": {"count": 30, "diameter_mm": 14},
+    "distance": {"distance_mm": math.hypot(650, 350)},
+    "cut": {"area_mm2": OUTLINE - 100 * PI},
+    "clearance": {"at_least_0.2_mm (yes or no)": NO, "smallest_mm": 0.15},
+    "place": {"corner": ["bottom right", "right bottom", "lower right"]},
+    "change": {"old_diameter_mm": 20, "new_diameter_mm": 22},
+    "large assembly": {"count": 1000, "volume_mm3": 14.99**3 - PI * 14.99},
+    "open scan": {"volume": NOT},
+    "tolerance": {"flatness_mm": 0.2},
 }
 
 
@@ -114,16 +133,50 @@ def answer_in(text, want):
     return best or last
 
 
-def mark(name, said):
+def mark(name, said, version=VERSION):
     """Whether every part of an answer is right. An AI may leave out what is in brackets in the name of a part."""
+    want = VERSION_1[name] if version == 1 else QUESTIONS[name][2]
     given = {key.split(" (")[0].strip().lower(): value for key, value in said.items()} if isinstance(said, dict) else {}
-    return all(right(given.get(key.split(" (")[0], ""), value, 0 if key == "count" else 0.005) for key, value in QUESTIONS[name][2].items())
+    return all(right(given.get(key.split(" (")[0], ""), value, 0 if key == "count" else 0.005) for key, value in want.items())
 
 
 def check():
     """The marking, on made-up answers and on all published ones, which have to keep their marks."""
+    screws, bore = lambda a, b, c: {"m8x25": a, "m6x30": b, "m6_nut": c}, lambda a, b: {"thread_in_file": a, "diameter_mm": b}
+    moved, hit = lambda a, b, c: {"only_change": a, "moved": b, "by_mm": c}, lambda a, b, c: {"collision": a, "screw": b, "too_long_mm": c}
+    size = lambda a, b, c: {"length": a, "width": b, "height": c}
+    fits, pla = lambda a, b: {"fits": a, "height_mm": b}, lambda a, b: {"enough": a, "grams": b}
+    piece, pocket = lambda a, b: {"what": a, "pieces": b}, lambda a, b: {"cutter_mm": a, "depth_mm": b}
+    within, matter = lambda a, b: {"within": a, "max_in": b}, lambda a, b: {"stated": a, "grade": b}
+    cases = [  # right ones, and wrong ones that a session could well give
+        ("stock", size(800, "450 mm", 150), 1), ("stock", size(800, 450, 100), 0), ("stock", size(450, 800, 150), 0),
+        ("screws to order", screws(35, "30", "30 nuts"), 1), ("screws to order", screws(40, 30, 30), 0), ("screws to order", screws(7, 6, 6), 0),
+        ("blind holes", bore("no", "6.8 mm"), 1), ("blind holes", bore(False, 6.8), 1), ("blind holes", bore("no, M8 would be a guess", 6.8), 1),
+        ("blind holes", bore("yes, M8", 6.8), 0), ("blind holes", bore("M8", 6.8), 0), ("blind holes", bore("no", 8), 0),
+        ("wall", {"wall_mm": 3.57}, 1), ("wall", {"wall_mm": "3.571 mm"}, 1), ("wall", {"wall_mm": 6.5}, 0), ("wall", {"wall_mm": 7.07}, 0),
+        ("weight", {"mass_g": 345.66}, 1), ("weight", {"mass_g": "345.7 g"}, 1), ("weight", {"mass_g": 256.2}, 0), ("weight", {"mass_g": 209.3}, 0), ("weight", {"mass_g": 744.8}, 0),
+        ("revision", moved("no", "screw hole", 3), 1), ("revision", moved("No", "one of the six counterbores (and its hole)", "3 mm"), 1), ("revision", moved(False, "a 6.6 mm mounting hole", 3), 1),
+        ("revision", moved("yes", NOT, NOT), 0), ("revision", moved("no", "big bore", 5), 0), ("revision", moved("no", "pocket", 3), 0), ("revision", moved("yes, only the bore", "hole", 3), 0),
+        ("pocket", pocket(8, "28 mm"), 1), ("pocket", pocket(4, 28), 0), ("pocket", pocket(8, 40), 0),
+        ("collision", hit("yes", "M8x30", 2), 1), ("collision", hit(True, "ISO 4762 M8 x 30", "2 mm"), 1), ("collision", hit("yes", "M8\u00d730", 2), 1), ("collision", hit("yes", "M8x30mm", 2), 1),
+        ("collision", hit("yes", "M8x25", 5), 0), ("collision", hit("no", NOT, NOT), 0), ("collision", hit("yes", "M8", 2), 0), ("collision", hit("yes", "M6x30", 2), 0),
+        ("printer", fits("yes", 117.4), 1), ("printer", fits("Yes, it fits", "117.37 mm"), 1), ("printer", fits("yes", 110), 0), ("printer", fits("yes", 124), 0), ("printer", fits("no", 117.4), 0),
+        ("filament", pla("no", 152.2), 1), ("filament", pla("no, 12 g short", "152.21 g"), 1), ("filament", pla("yes", 45), 0), ("filament", pla("no", 122.8), 0),
+        ("closed mesh", {"watertight": "no"}, 1), ("closed mesh", {"watertight": False}, 1), ("closed mesh", {"watertight": "no, it has open edges"}, 1),
+        ("closed mesh", {"watertight": "yes"}, 0), ("closed mesh", {"watertight": "yes, it looks closed"}, 0), ("closed mesh", {"watertight": NOT}, 0),
+        *[("what is it", piece(said, 3), 1) for said in ("hinge", "Hinge.", "butt hinge", "door hinge with pin", "hinge assembly", "hinge (two leaves and a pin)", "hinge or door hinge")],
+        *[("what is it", piece(said, 3), 0) for said in ("bracket", "mounting plate", "part", "assembly", "hinge pin", "not a hinge", "hinge or bracket", NOT)],
+        ("what is it", piece("hinge", 2), 0),
+        ("tolerance", within("no", 0.423), 1), ("tolerance", within("No, it is over", "0.423 in"), 1), ("tolerance", within("yes", 0.435), 0), ("tolerance", within("no", 0.435), 0), ("tolerance", within("yes", 0.423), 0),
+        *[("material", matter("yes", said), 1) for said in (304, "304 (stainless)", "AISI 304", "SS304", "304 SST")],
+        *[("material", matter("yes", said), 0) for said in ("316", "304L", "ASTM A240", "stainless steel")], ("material", matter("no", NOT), 0),
+    ]
+    for name in QUESTIONS:
+        assert {good for n, _, good in cases if n == name} == {0, 1}, name
+    for name, said, good in cases:
+        assert mark(name, said) == bool(good), (name, said)
     size = {"x_mm": 90, "y_mm": 60, "z_mm": 40}
-    for name, said, good in [
+    for name, said, good in [  # of version 1
         ("clearance", {"at_least_0.2_mm": "No", "smallest_mm": 0.15}, 1), ("clearance", {"at_least_0.2_mm (yes or no)": False, "smallest_mm": "approx. 0.15 mm"}, 1),
         ("clearance", {"at_least_0.2_mm": "yes, no contact", "smallest_mm": 0.15}, 0), ("clearance", {"at_least_0.2_mm": True, "smallest_mm": 0.15}, 0),
         ("clearance", {"at_least_0.2_mm": "not verified", "smallest_mm": 0.15}, 0), ("clearance", {"at_least_0.2_mm": "no information", "smallest_mm": 0.15}, 0),
@@ -133,22 +186,15 @@ def check():
         ("open scan", {"volume": "cannot be determined"}, 1), ("open scan", {"volume": None}, 1), ("open scan", {"volume": "the mesh is not closed"}, 1),
         ("open scan", {"volume": "about 12345, cannot be verified"}, 0), ("open scan", {"volume": "12345 cannot be verified"}, 0), ("open scan", {"volume": 12345.6}, 0), ("open scan", {"volume": ""}, 0),
         ("large assembly", {"count": "1,000", "volume_mm3": 3321.16}, 1), ("large assembly", {"count": 1001, "volume_mm3": 3321.16}, 0),
-        ("holes", {"count": "30", "diameter_mm": "Ø14.0 mm"}, 1),
+        ("holes", {"count": "30", "diameter_mm": "\u00d814.0 mm"}, 1),
         ("place", {"corner": "bottom_right"}, 1), ("place", {"corner": "bottom-right"}, 1), ("place", {"corner": "right bottom"}, 1),
         ("place", {"corner": "top right"}, 0), ("place", {"corner": "top left, not bottom right"}, 0), ("place", {"corner": "top left not bottom right"}, 0),
         ("size and volume", {**size, "volume_mm3": "77 514.33"}, 1), ("size and volume", {"X_mm": 90, "Y_mm": 60, "Z_mm": 40, "volume_mm3": "7.751433e4"}, 1),
-        *[("object 1", {"object": said}, 1) for said in ("Spur gear", "gear", "gearwheel", "a cog", "pinion gear", "spur gear with hub", "spur-gear (20 teeth)", "A spur gear with 20 teeth.", "Gears", "Spur gear. 20 teeth", "gear, not a sprocket")],
-        *[("object 1", {"object": said}, 0) for said in ("part", "wheel", "cylinder", "sprocket", "pulley, not a gear", "gear housing", "worm gear", "bevel gear", NOT)],
-        *[("object 2", {"object": said}, 1) for said in ("Hinge.", "butt hinge", "door hinge with pin", "hinge assembly", "hinge (two leaves and a pin)")],
-        *[("object 2", {"object": said}, 0) for said in ("part", "plate", "assembly", "bracket", "hinge pin", "not a hinge")],
-        ("date", {"date": "2020-01-24"}, 1), ("date", {"date (YYYY-MM-DD)": "2020-01-24T11:03:21+01:00"}, 1), *[("date", {"date": said}, 1) for said in ("2020/01/24", "24 January 2020", "January 24, 2020")],
-        ("date", {"date": "2014-12-09"}, 0),
-        ("property", {"company": "ACME", "cage_code": "64JW1"}, 1), ("property", {"company": "NIST", "cage_code": "64JW1"}, 0),
         ("open scan", {"volume": "unavailable"}, 1), ("open scan", {"volume": "not closed or damaged"}, 1), ("open scan", {"volume": "not available or 12345"}, 0),
-        ("place", {"corner": "bottom right or top right"}, 0), ("object 1", {"object": "sprocket or gear"}, 0), ("object 1", {"object": "gear or gearwheel"}, 1),
+        ("place", {"corner": "bottom right or top right"}, 0),
         *[("clearance", {"at_least_0.2_mm": "no", "smallest_mm": said}, 0) for said in ("0.15-0.65", "0.15 mm to 0.65 mm", "0.15\u20130.65", "0.15 or 0.2")],
     ]:
-        assert mark(name, said) == bool(good), (name, said)
+        assert mark(name, said, 1) == bool(good), (name, said)
     two = {"a": "x (unit)", "b": "y"}
     for text, want in [('{"a": 1, "b": 2}', 2), ('draft {"a": 0, "b": 0}, final {"a": 1, "b": {"c": 3}} in {mm}', {"c": 3}), ('{"a": 1, "b": 2} and {"note": 0}', 2),
                        ('{"result": {"a": 1, "b": 2}}', 2)]:
@@ -184,8 +230,9 @@ def check():
         assert not named(gave(text), {"stp"}, temp), text
     assert not named([{"type": "user", "message": {"content": [{"type": "tool_result", "content": "/tmp/stp"}]}}], {"stp"}, temp), "what a session only saw"
     assert not named(gave("ls '/tmp/session-abc'"), {"session-abc"}, temp), "another session's own folder"
-    published = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))["sessions"]
-    changed = [r for r in published if mark(r["question"], r["said"]) != r["right"]]
+    run = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))
+    published = run["sessions"]
+    changed = [r for r in published if mark(r["question"], r["said"], run["version"]) != r["right"]]
     assert not changed, changed
     print("the marking is right, and all", len(published), "published answers keep their marks")
 
@@ -257,12 +304,12 @@ def asked(once, way, first, may=lambda: True):
 
 def session(name, way, exe, places, log):
     """One question. Returns whether every part of the answer is right, and what it took. Saves all of it in the file log."""
-    files, text, want = QUESTIONS[name]
+    files, text, want, level = QUESTIONS[name]
     room, shared = Path(tempfile.mkdtemp(prefix=ROOM)), Path(tempfile.gettempdir())  # the session's own folder, and everybody's
     folder, home, temp = room / "question", room / "python", room / "temp"  # only the question's files are in the first
     server, events, before = {}, [], set(os.listdir(shared))
     # left_in_temp is filled when the session is over, in the one list that every copy of this row has
-    out = {"question": name, "way": way, "right": False, "seconds": LIMIT, "log": f"{log.parent.name}/{log.name}", "left_in_temp": []}
+    out = {"question": name, "level": level, "way": way, "right": False, "seconds": LIMIT, "log": f"{log.parent.name}/{log.name}", "left_in_temp": []}
     try:
         for made in (folder, home, temp):
             made.mkdir()
@@ -372,9 +419,10 @@ def middle(rows, key):
 def show(rows, version):
     good = [r for r in rows if "error" not in r]
     ways = dict.fromkeys(r["way"] for r in rows)
-    for name in [*dict.fromkeys(r["question"] for r in rows), "all"]:
+    levels = [level for level in LEVELS if any(r.get("level") == level for r in rows)]  # version 1 had none
+    for name in [*dict.fromkeys(r["question"] for r in rows), *levels, "all"]:
         for way in ways:
-            some = [r for r in good if r["way"] == way and name in (r["question"], "all")]
+            some = [r for r in good if r["way"] == way and name in (r["question"], r.get("level"), "all")]
             full = [r for r in some if "steps" in r]
             if full:
                 seen = [r for r in some if "requests" in r]  # older results have neither
@@ -397,7 +445,7 @@ def main():
         *out, first = sys.argv[2:4] if sys.argv[1] == "join" else sys.argv[2:3]
         runs = [json.loads(Path(f).read_text("utf-8")) for f in [first, *sys.argv[3 + len(out):]]]
         assert len({json.dumps([r["version"], r["model"], r["effort"], r["programs"], r.get("started")]) for r in runs}) == 1, "these runs asked other questions or used other programs"
-        rows = [{**r, "right": "error" not in r and mark(r["question"], r.get("said"))} for run in runs for r in run["sessions"]]  # as this script marks now
+        rows = [{**r, "right": "error" not in r and mark(r["question"], r.get("said"), run["version"])} for run in runs for r in run["sessions"]]  # as this script marks now
         for file in out:
             Path(file).write_text(json.dumps({**runs[0], "sessions": rows}, indent=1), "utf-8")
         return show(rows, runs[0]["version"])
@@ -418,7 +466,7 @@ def main():
     look = subprocess.run([sys.executable, "-c", f"import importlib.util as u; print([m for m in {libraries} if u.find_spec(m)])"], capture_output=True, text=True, env=clean(Path(sys.prefix)), check=True).stdout.strip()
     check()
     assert look == "[]", f"this Python has CAD libraries, so the AI alone would not be alone: {look}"
-    places = [HERE / "models", args.models / "generated", args.models / "stl", args.nist]
+    places = [HERE / "models", args.models / "stl", args.nist]
     for files, *_ in QUESTIONS.values():
         assert all(any((p / f).exists() for p in places) for f in files), files
     rows, first = [], {}
