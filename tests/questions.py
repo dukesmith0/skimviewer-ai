@@ -11,8 +11,8 @@ prompt and tools, and of whoever runs this no settings, CLAUDE.md, memory, plugi
 folder in the temp folder, with the question's files, a Python of its own, its TEMP and a Git of its own, and all of it goes
 after the session, with what it installed and wrote. Git Bash takes /tmp from the TEMP of the first of its processes, one
 installation for all: only with a Git of its own, hard links to a copy made once for the run, is /tmp each session's own.
-What is new in the temp folder or in \\tmp, which is /tmp to Python and Write, and is named in a session's log, is removed when
-the sessions that run with it have ended, and the result says which. The ways differ only in the files and in our server.
+What is new in the temp folder or in \\tmp, which is /tmp to Python and Write, and is named in a session's log, the result lists.
+It stays there, because it could belong to another program. The ways differ only in the files and in our server.
 Seconds, tokens (with those of sub-agents) and dollars are what Claude Code reports. Steps, requests to the AI and failed
 calls are counted from its events, in which requests of sub-agents may be missing. Two or more programs, such as the last
 release and a new build, take turns: that is how to tell whether a change helped. Every try of a session is saved whole, in a
@@ -58,7 +58,7 @@ SET = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY":
 KEPT = ("SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PATHEXT OS USERPROFILE HOMEDRIVE HOMEPATH USERNAME APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) "
         "PROGRAMW6432 TEMP TMP NUMBER_OF_PROCESSORS PROCESSOR_ARCHITECTURE CLAUDE_CONFIG_DIR").split()
 LOCK = threading.Lock()
-ROOM, LEFT = "session-", set()  # how a session's folder begins, and what sessions left elsewhere in the temp folder
+ROOM = "session-"  # how the name of a session's own folder begins
 
 # Files, the question, the answer to each part and how hard it is. An answer is a number (right within 0.5 %, or within MARGIN) or
 # patterns of which one must be in what is said first, in small letters and with spaces for hyphens. With NOT among them the file
@@ -248,7 +248,7 @@ def check():
     for plugin, good in ({"name": "cc-plugin-flag", "path": "builtin", "source": "cc-plugin-flag@builtin"}, True), ({"name": "cc-plugin-x", "path": "C:/somebody", "source": "cc-plugin-x@elsewhere"}, False):
         assert (not loaded({**fine, "plugins": [plugin]}, [])[1]) == good, plugin
     assert loaded({**fine, "permissionMode": "default"}, [])[1], "a session that would be refused what a fresh one may do"
-    temp = Path("C:/Users/x/AppData/Local/Temp")  # what of it is removed after a session
+    temp = Path("C:/Users/x/AppData/Local/Temp")  # what a session may have left there
     gave = lambda text: [{"type": "assistant", "message": {"content": [{"type": "tool_use", "input": {"command": text}}]}}]
     for text in [r"python C:\Users\x\AppData\Local\Temp\stp\a.py", "mkdir -p /c/Users/x/AppData/Local/Temp/stp", "ls /c/users/x/appdata/local/temp/STP", r"open('C:\\Users\\x\\AppData\\Local\\Temp\\stp')"]:
         assert named(gave(text), {"stp"}, temp) == ["stp"], text
@@ -406,8 +406,8 @@ def session(name, way, exe, places, log, git):
         for place, also in outside.items():
             left = named(events, set(os.listdir(place)) - had[place], place, also) if place.is_dir() else []
             out["left_in_temp"] += [nameless(n) for n in left]
-            with LOCK:
-                LEFT.update(place / n for n in left)
+            if left:
+                print(f"{name}, {way}: may have left this in {place}, look at it: {', '.join(left)}", flush=True)
 
 
 def named(events, new, temp, also=()):
@@ -426,17 +426,6 @@ def named(events, new, temp, also=()):
     windows = temp.as_posix().lower()
     folders = "|".join(map(re.escape, [windows, "/" + windows.replace(":", ""), *also]))  # as Windows and as Git Bash write it
     return sorted(n for n in new if not n.startswith(ROOM) and re.search(rf"(?:{folders})/{re.escape(n.lower())}(?![\w.~-])", given))
-
-
-def sweep():
-    """Removes what sessions left in the temp folder. Only when none runs: two may have used the same name."""
-    for path in sorted(LEFT):
-        try:
-            shutil.rmtree(path) if path.is_dir() else path.unlink(missing_ok=True)
-            print(f"removed from the temp folder, as a session had named it: {path.name}", flush=True)
-        except OSError as held:
-            print(f"could not remove from the temp folder: {path.name} ({type(held).__name__})", flush=True)
-    LEFT.clear()
 
 
 def clean(home, git):
@@ -541,7 +530,6 @@ def main():
             for row in filter(None, pool.map(lambda way: one(way, turn, name), ways)):
                 rows.append({"turn": turn, **row})
                 print(turn, f"{name}, {row['way']}: {'ERROR ' + row['error'] if 'error' in row else 'right' if row['right'] else 'wrong'} {row['seconds']:.1f} s", row.get("tools", ""), "" if row["right"] else row.get("said", ""), flush=True)
-        sweep()
         if (turn, name) == asks[0]:  # to be looked at before the rest runs
             print("loaded, by way:", json.dumps(first, indent=1), flush=True)
         logs.with_suffix(".json").write_text(json.dumps({**about, "sessions": rows}, indent=1), "utf-8")  # at once, because sessions cost something
