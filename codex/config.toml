@@ -1,8 +1,9 @@
-# Copy this into %USERPROFILE%\.codex\config.toml
+# Add this at the end of %USERPROFILE%\.codex\config.toml. If [mcp_servers.skimviewer] is there already,
+# add only the line tool_timeout_sec under it: a table that is there twice makes the file invalid.
 
 [mcp_servers.skimviewer]
 command = "skimview"
-# Without a folder, it may read the one that Codex was started in. For another one:
+# Without a folder, it may read the one that Codex was started in. For another one, use this instead of the args below:
 # args = ["mcp", "--allow", 'C:\Models']
 args = ["mcp"]
 # The first look at a very large STEP file can take minutes. After that it is in the cache.

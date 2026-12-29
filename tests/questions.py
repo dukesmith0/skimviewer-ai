@@ -13,7 +13,7 @@ tolerance in the last one. The answers come from formulas, from NIST's drawings 
 this script marks them. Model, prompt, files and time limit are the same for all. If a question has to change, raise
 VERSION, and compare only results of the same one. No file of anybody's own is used, because the AI's provider gets to see them.
 
-It uses the plan of whoever is signed in to Claude Code. FOLDER is NIST-PMI-STEP-Files from https://go.usa.gov/mGVm
+It uses the plan of whoever is signed in to Claude Code. FOLDER is NIST-PMI-STEP-Files from https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0
 """
 import argparse, datetime, hashlib, json, math, os, random, re, shutil, statistics, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
