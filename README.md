@@ -6,7 +6,7 @@ Lets Claude, Codex and other assistants measure, check, compare and draw STEP an
 - **Measured, not guessed:** every value comes from the geometry and says how exact it is. What a file does not state, such as a tolerance, is "not available"
 - **Stays on your computer:** The MCP server and the `skimview` command never open a network connection. The assistant itself sends what it is told, such as sizes and pictures, to whoever runs it
 
-You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer), which does the work. This repository only connects it.
+You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer) 0.1.2 or newer, which does the work. This repository only connects it.
 
 **The easy way:** give this sentence to Claude Code or Codex.
 
@@ -42,6 +42,8 @@ This one counts text: all of the file, against its summary from `inspect`, with 
 | **Works in** | Claude Code, Codex, Claude Desktop and others | Claude Code, Codex |
 
 They give the same answers. You do not need both.
+
+Long lists stay short: `fields` over MCP, or `--fields id,radius` on the command line, gives only these fields of each entry.
 
 ### MCP server
 
