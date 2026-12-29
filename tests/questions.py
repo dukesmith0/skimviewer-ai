@@ -1,7 +1,7 @@
 """What does an AI gain from SkimViewer? It answers 14 questions about CAD files in three ways: with its normal tools only,
 with one picture of 512 px, and with its normal tools and SkimViewer.
 
-    python tests/questions.py SKIMVIEW.exe [ANOTHER.exe...] --nist FOLDER [--ways alone,picture,skimviewer] [--repeat 5]
+    python tests/questions.py SKIMVIEW.exe [ANOTHER.exe...] --nist FOLDER [--ways alone,picture,skimviewer] [--repeat 5] [--most N]
     python tests/questions.py show RESULT.json...        the table of one or more runs together, without asking anything
     python tests/questions.py join OUT.json RESULT.json...   the same, and saves them as one run. The published one is assets/answers.json
     python tests/questions.py marks                      checks the marking, without asking anything
@@ -13,6 +13,7 @@ Seconds, tokens (with those of sub-agents) and dollars are what Claude Code repo
 calls are counted from its events, in which requests of sub-agents may be missing. Two or more programs, such as the last
 release and a new build, take turns: that is how to tell whether a change helped. Every try of a session is saved whole, in a
 folder named like the result and beside it. These logs have paths of this PC in them: they are not for publishing.
+No more sessions are started than --most says, and none after one has ended in an error: the run stops with what it has.
 
 To stay fair: the questions were written before the first run, and not after what SkimViewer is good at: it cannot read the
 tolerance in the tenth. The last four came with version 2, which has not been run yet: assets/answers.json is version 1.
@@ -22,7 +23,7 @@ VERSION, and compare only results of the same one. No file of anybody's own is u
 
 It uses the plan of whoever is signed in to Claude Code, and its sessions run on this PC, with the web and with Python. FOLDER is NIST-PMI-STEP-Files from https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0
 """
-import argparse, datetime, hashlib, json, math, os, random, re, shutil, statistics, subprocess, sys, tempfile
+import argparse, datetime, hashlib, itertools, json, math, os, random, re, shutil, statistics, subprocess, sys, tempfile, threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -42,6 +43,10 @@ FLAGS = ["--model", MODEL, "--effort", EFFORT, "--output-format", "stream-json",
 ALLOWED = "Read,Grep,Glob,WebSearch,WebFetch,Agent,Bash(python:*),Bash(pip:*),PowerShell(python:*),PowerShell(pip:*)"
 SET = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "DISABLE_AUTOUPDATER": "1",
        "PYTHONNOUSERSITE": "1", "PIP_REQUIRE_VIRTUALENV": "1", "PIP_CONFIG_FILE": os.devnull}
+# Of this PC's variables a session gets these only, which Windows, Git Bash, Python and Claude Code need: no token and no setting
+KEPT = ("SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PATHEXT OS USERPROFILE HOMEDRIVE HOMEPATH USERNAME APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES PROGRAMFILES(X86) "
+        "PROGRAMW6432 TEMP TMP NUMBER_OF_PROCESSORS PROCESSOR_ARCHITECTURE CLAUDE_CONFIG_DIR").split()
+LOCK = threading.Lock()
 
 # Files, the question, and the answer to each part: a number (right within 0.5 %, a count exactly) or patterns of which one
 # must be in what is said first, in small letters and with spaces for hyphens.
@@ -73,14 +78,35 @@ QUESTIONS = {
 
 def right(answer, want, within=0.005):
     answer = re.split(r"[;(]|,(?!\d| \d{4})|(?<!\bapprox)(?<!\bca)\.(?:\s|$)", str(answer).strip().lower().replace("_", " "))[0].strip()  # what is said first counts, not the remarks after it
-    unknown = re.match(r"\D*?(not (available|stated|specified|given|known|verified|enough|in the file|determin|closed|watertight)|n/a|cannot|can't|unknown|undefined|no (reliable|information)|none|null)", answer)
+    first, *others = re.split(r"\bor\b", answer)
+    if others:  # alternatives: right only if each would be. Where no value is the answer, words may go on, but no number
+        return all(right(a, want, within) for a in [first, *(a for a in others if want != NOT or re.search(r"\d", a))])
+    unknown = re.match(r"\D*?(unavailable|not (available|stated|specified|given|known|verified|enough|in the file|determin|closed|watertight)|n/a|cannot|can't|unknown|undefined|no (reliable|information)|none|null)", answer)
     if want == NOT:
         return bool(unknown)
     if isinstance(want, list):
         answer = re.split(r"\bnot\b", answer.replace("-", " "))[0].strip()
         return not unknown and any(re.search(rf"\b(?:{w})\b", answer) for w in want)
-    number = re.search(r"-?\d[\d,]*\.?\d*(?:e[-+]?\d+)?", re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", answer))  # 77 514.33 is one number
-    return bool(number) and not unknown and abs(float(number[0].replace(",", "")) - want) <= within * abs(want)
+    answer = re.sub(r"(?<=\d)\s(?=\d{3}\b)", "", answer)  # 77 514.33 is one number
+    number = re.search(r"-?\d[\d,]*\.?\d*(?:e[-+]?\d+)?", answer)
+    ranged = number and re.match(r"\s*(?:mm\S*\s*)?(?:-|\u2013|\u2014|\.\.+|\u2026|to\b)\s*-?\.?\d", answer[number.end():])  # 0.15-0.65 is no number
+    return bool(number) and not ranged and not unknown and abs(float(number[0].replace(",", "")) - want) <= within * abs(want)
+
+
+def answer_in(text, want):
+    """The last JSON object in what the AI said that has the wanted keys, or else the last one."""
+    wanted, done, best, last = {key.split(" (")[0].lower() for key in want}, 0, {}, {}
+    for at in (m.start() for m in re.finditer(r"\{", text)):
+        try:
+            value, end = json.JSONDecoder().raw_decode(text, at)
+        except ValueError:
+            continue
+        if at >= done and isinstance(value, dict):  # what lies inside the answer is not another one
+            if wanted <= {key.split(" (")[0].strip().lower() for key in value}:
+                best, done = value, end
+            else:
+                last = value
+    return best or last
 
 
 def mark(name, said):
@@ -113,8 +139,19 @@ def check():
         ("date", {"date": "2020-01-24"}, 1), ("date", {"date (YYYY-MM-DD)": "2020-01-24T11:03:21+01:00"}, 1), *[("date", {"date": said}, 1) for said in ("2020/01/24", "24 January 2020", "January 24, 2020")],
         ("date", {"date": "2014-12-09"}, 0),
         ("property", {"company": "ACME", "cage_code": "64JW1"}, 1), ("property", {"company": "NIST", "cage_code": "64JW1"}, 0),
+        ("open scan", {"volume": "unavailable"}, 1), ("open scan", {"volume": "not closed or damaged"}, 1), ("open scan", {"volume": "not available or 12345"}, 0),
+        ("place", {"corner": "bottom right or top right"}, 0), ("object 1", {"object": "sprocket or gear"}, 0), ("object 1", {"object": "gear or gearwheel"}, 1),
+        *[("clearance", {"at_least_0.2_mm": "no", "smallest_mm": said}, 0) for said in ("0.15-0.65", "0.15 mm to 0.65 mm", "0.15\u20130.65", "0.15 or 0.2")],
     ]:
         assert mark(name, said) == bool(good), (name, said)
+    two = {"a": "x (unit)", "b": "y"}
+    for text, want in [('{"a": 1, "b": 2}', 2), ('draft {"a": 0, "b": 0}, final {"a": 1, "b": {"c": 3}} in {mm}', {"c": 3}), ('{"a": 1, "b": 2} and {"note": 0}', 2),
+                       ('{"result": {"a": 1, "b": 2}}', 2)]:
+        assert answer_in(text, two).get("b") == want, text
+    assert answer_in("no object {here}", two) == {}
+    os.environ["NAME_TOKEN"] = "made up"
+    assert "NAME_TOKEN" not in clean(Path("home")), "a variable of this PC gets into a session"
+    del os.environ["NAME_TOKEN"]
     said = lambda id, *blocks: {"type": "assistant", "message": {"id": id, "content": list(blocks)}}
     call, back = {"type": "tool_use", "name": "Read"}, lambda bad: {"type": "user", "message": {"content": [{"type": "tool_result", "is_error": bad}]}}
     for events, want in [([said("a", {"type": "text"}), said("a", call), said("a", call), back(False), back(True), said("b", call, call), said("c")], (3, 4, 1)), ([said("a")], (1, 0, 0))]:
@@ -122,10 +159,17 @@ def check():
         assert (got["requests"], got["steps"], got["failed"]) == want, got
     fine = {"tools": ["Read"], "mcp_servers": [], "plugins": [], "model": "m", "skills": ["built-in"]}
     foreign, skill, first = {**fine, "mcp_servers": [{"name": "other", "status": "connected"}]}, {**fine, "skills": ["built-in", "mine"]}, {}
-    for events, refused in ([fine], 0), ([foreign, skill, fine], 2), ([skill] * 3, 3):  # a made-up session function, which gets one first event each time
+    ours = {**fine, "tools": ["Read", "mcp__skimviewer__inspect"], "mcp_servers": [{"name": "skimviewer", "status": "connected"}]}
+    for way, events, refused in (("alone", [fine], 0), ("alone", [foreign, skill, fine], 2), ("skimviewer", [ours], 0), ("skimviewer", [{**ours, "skills": skill["skills"]}] * 3, 3),
+                                 ("picture", [skill] * 3, 3)):  # a made-up session function, which gets one first event each time
         left = iter(events)
-        row = asked(lambda _: {"loaded": loaded(next(left), [])}, "alone", first)
-        assert (row["refused"], "error" in row, next(left, None)) == (refused, refused == 3, None), row
+        row = asked(lambda _: {"loaded": loaded(next(left), ["skimviewer"] if way == "skimviewer" else [])}, way, first)
+        assert (row["refused"], "error" in row, next(left, None)) == (refused, refused == 3, None), (way, row)
+    for may, want in (iter([True, True, False]).__next__, 2), (lambda: False, None):  # the limit of sessions
+        row = asked(lambda _: {"loaded": loaded(skill, [])}, "alone", first, may)
+        assert (row and row["refused"]) == want, row
+    for plugin, good in ({"name": "cc-plugin-flag", "path": "builtin", "source": "cc-plugin-flag@builtin"}, True), ({"name": "cc-plugin-x", "path": "C:/somebody", "source": "cc-plugin-x@elsewhere"}, False):
+        assert (not loaded({**fine, "plugins": [plugin]}, [])[1]) == good, plugin
     published = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))["sessions"]
     changed = [r for r in published if mark(r["question"], r["said"]) != r["right"]]
     assert not changed, changed
@@ -165,24 +209,34 @@ def loaded(event, ours):
     wrong = [f"no field {key}" for key in ("tools", "mcp_servers", "plugins", "model") if key not in event]
     wrong += [f"MCP servers {servers}"] if servers != dict.fromkeys(ours, "connected") else []
     wrong += [f"tool {t}" for t in event.get("tools", []) if t.startswith("mcp__") and t.split("__")[1] not in ours]
-    wrong += [f"{key}: {names[key]}" for key in ("plugins", "plugin_errors", "mcp_server_errors") if event.get(key)]
+    # Claude Code lists plugins of its own. Both marks, so that somebody's plugin with a similar name does not pass
+    wrong += [f"plugin {called(p)}" for p in event.get("plugins", []) if not (p.get("path") == "builtin" and str(p.get("source")).endswith("@builtin"))]
+    wrong += [f"{key}: {names[key]}" for key in ("plugin_errors", "mcp_server_errors") if event.get(key)]
     return names, wrong
 
 
-def asked(once, way, first):
-    """One question. After the session has ended, what it had loaded is compared with the first accepted one of its way, because
-    built-in skills and agents have no documented list. With anything else it is asked again, at most twice."""
-    for refused in range(3):
+def without_ours(names):  # our server and its tools are what may differ between the ways
+    return {key: [n for n in value if n != "skimviewer" and not n.startswith("mcp__skimviewer__")] if isinstance(value, list) else value for key, value in names.items()}
+
+
+def asked(once, way, first, may=lambda: True):
+    """One question. After the session has ended, what it had loaded is compared with the first accepted one of any way, because
+    built-in skills and agents have no documented list. With anything else it is asked again, at most twice. Returns nothing if
+    may() lets no session start."""
+    row, wrong, refused = None, [], 0
+    while refused < 3 and may():
         row = once(refused + 1)
         names, wrong = row.pop("loaded", (None, []))
-        if names and not wrong:
-            same = first.get(way, names)
-            wrong = [f"{key} is {names.get(key)}, at first {same.get(key)}" for key in {**same, **names} if names.get(key) != same.get(key)]
-        if not wrong:
-            if names:
-                first.setdefault(way, names)
-            return {**row, "refused": refused}
-    return {**row, "error": "refused: " + "; ".join(wrong), "refused": 3}
+        with LOCK:  # ways end at the same time, and only one of them can be the first
+            if names and not wrong:
+                mine, same = without_ours(names), without_ours(next(iter(first.values()), names))
+                wrong = [f"{key} is {mine.get(key)}, at first {same.get(key)}" for key in {**same, **mine} if mine.get(key) != same.get(key)]
+            if not wrong:
+                if names:
+                    first.setdefault(way, names)
+                return {**row, "refused": refused}
+        refused += 1
+    return None if row is None else {**row, "error": "refused: " + "; ".join(wrong), "refused": refused}
 
 
 def session(name, way, exe, places, log):
@@ -190,6 +244,7 @@ def session(name, way, exe, places, log):
     files, text, want = QUESTIONS[name]
     folder, home = (Path(tempfile.mkdtemp(prefix=p)) for p in ("question ", "python "))  # only the question's files are in the first
     server = {}
+    out = {"question": name, "way": way, "right": False, "seconds": LIMIT, "log": f"{log.parent.name}/{log.name}"}
     try:
         for file in files:
             shutil.copy(next(p / file for p in places if (p / file).exists()), folder)
@@ -206,7 +261,6 @@ def session(name, way, exe, places, log):
                   f"End with only one JSON object with these keys and short values without a unit: {', '.join(want)}")
         subprocess.run([sys.executable, "-m", "venv", home], check=True, capture_output=True)  # before Claude Code starts, so not in its seconds
         command = ["claude", "-p", *FLAGS, "--mcp-config", str(config), "--allowedTools", ALLOWED + (",mcp__skimviewer" if server else "")]
-        out = {"question": name, "way": way, "right": False, "seconds": LIMIT, "log": f"{log.parent.name}/{log.name}"}
         # Files, not pipes: a python or skimview that the session leaves running would hold a pipe open, and this script would wait for it
         with tempfile.TemporaryFile() as told, tempfile.TemporaryFile() as complained:
             claude = subprocess.Popen([shutil.which(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=told, stderr=complained, cwd=folder, env=clean(home))
@@ -233,30 +287,28 @@ def session(name, way, exe, places, log):
         if not results or results[-1].get("is_error"):
             return {**out, "error": nameless(stdout)[-800:] + nameless(stderr)[-800:]}  # not an answer: to be asked again
         last = results[-1]
-        found = re.findall(r"\{[^{}]*\}", last["result"])
-        try:
-            answers = json.loads(found[-1])
-        except (IndexError, ValueError):
-            answers = {}
+        answers = answer_in(last["result"], want)
         use = last["modelUsage"].values()  # "usage" leaves out the sub-agents
         seconds = sum(r["duration_ms"] for r in results) / 1000
         return {**out, "right": mark(name, answers), "seconds": seconds, "seconds_outside_the_ai": max(0, seconds - last["duration_api_ms"] / 1000), **counted(events),
                 "denied": list({d["tool_use_id"]: d["tool_name"] for r in results for d in r.get("permission_denials", [])}.values()),
                 "tokens_read": sum(u["inputTokens"] + u["cacheReadInputTokens"] + u["cacheCreationInputTokens"] for u in use), "tokens_written": sum(u["outputTokens"] for u in use),
                 "usd": last["total_cost_usd"], "said": answers or nameless(last["result"])[-300:], "model": first.get("model"), "claude_code": first.get("claude_code_version")}
+    except Exception as odd:  # such as output of Claude Code that is not as we know it: a row, so that the run ends in order
+        return {**out, "error": nameless(f"the session could not be run or read, see the log: {odd!r}")}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
         shutil.rmtree(home, ignore_errors=True)
 
 
 def clean(home):
-    """The same for every way: nothing of the Claude Code that this may be started from, a search path without SkimViewer and
-    CAD programs, and the Python in the folder home, which pip cannot leave by itself."""
+    """A session's variables, the same for every way: of this PC's only those in KEPT, a search path without SkimViewer, CAD
+    programs and what lies beside claude.exe, and the Python in the folder home, which pip cannot leave by itself."""
     windows = os.environ["SystemRoot"]
-    path = [str(home / "Scripts"), rf"{windows}\System32", rf"{windows}\System32\WindowsPowerShell\v1.0", windows, str(Path(shutil.which("git")).parent), str(Path(shutil.which("claude")).parent)]
-    others = {k: v for k, v in os.environ.items() if k == "CLAUDE_CONFIG_DIR" or not re.match("CLAUDE|ANTHROPIC|ENABLE_|DISABLE_|MCP_|PIP_|PYTHON|CONDA|BASH_ENV|PWD|OLDPWD", k)}
+    path = [str(home / "Scripts"), rf"{windows}\System32", rf"{windows}\System32\WindowsPowerShell\v1.0", windows, str(Path(shutil.which("git")).parent)]
+    kept = {key: os.environ[key] for key in KEPT if key in os.environ}
     # HOME: Git Bash then reads no profile, which could put another Python first
-    return {**others, **SET, "PATH": os.pathsep.join(path), "HOME": str(home), "VIRTUAL_ENV": str(home), "PIP_CACHE_DIR": str(home / "pip-cache")}
+    return {**kept, **SET, "PATH": os.pathsep.join(path), "HOME": str(home), "VIRTUAL_ENV": str(home), "PIP_CACHE_DIR": str(home / "pip-cache")}
 
 
 def middle(rows, key):
@@ -302,6 +354,7 @@ def main():
     parser.add_argument("--ways", default="alone,picture,skimviewer")
     parser.add_argument("--questions", default=",".join(QUESTIONS))
     parser.add_argument("--repeat", type=int, default=5)
+    parser.add_argument("--most", type=int, help="no more sessions than this are started, those asked again included. Default: one for each way, question and repeat")
     parser.add_argument("--out", type=Path, default=HERE / "results")
     args = parser.parse_args()
     ways = {w: args.exe[0] for w in args.ways.split(",") if w != "skimviewer"}
@@ -321,17 +374,35 @@ def main():
     about = {"version": VERSION, "model": MODEL, "effort": EFFORT, "date": f"{when:%Y-%m-%d %H:%M}", "programs": {w: {"file": e.name, "sha256": hashlib.sha256(e.read_bytes()).hexdigest(),
              "version": subprocess.run([e, "--version"], capture_output=True, text=True).stdout.strip()} for w, e in ways.items() if w.startswith("skimviewer")}}
     about |= {"started": {"flags": FLAGS, "allowed": ALLOWED, "environment": SET}, "claude_code": subprocess.run([shutil.which("claude"), "--version"], capture_output=True, text=True).stdout.strip(), "loaded": first}
-    order = random.Random()
-    for turn in range(args.repeat):
-        for name in order.sample(args.questions.split(","), len(args.questions.split(","))):
-            with ThreadPoolExecutor(len(ways)) as pool:  # all ways at the same moment, so that a slow hour hits them all
-                for row in pool.map(lambda way: asked(lambda attempt: session(name, way, ways[way], places, logs / f"{turn}_{name}_{way}_{attempt}.log".replace(" ", "-")), way, first), ways):
-                    rows.append({"turn": turn, **row})
-                    print(turn, f"{name}, {row['way']}: {'ERROR ' + row['error'] if 'error' in row else 'right' if row['right'] else 'wrong'} {row['seconds']:.1f} s", row.get("tools", ""), "" if row["right"] else row.get("said", ""), flush=True)
-            if len(rows) == len(ways):  # to be looked at before the rest runs
-                print("loaded, by way:", json.dumps(first, indent=1), flush=True)
-            logs.with_suffix(".json").write_text(json.dumps({**about, "sessions": rows}, indent=1), "utf-8")  # at once, because sessions cost something
+    order, questions = random.Random(), args.questions.split(",")
+    asks = [(turn, name) for turn in range(args.repeat) for name in order.sample(questions, len(questions))]
+    most = len(asks) * len(ways) if args.most is None else args.most
+    started, stop = itertools.count(), []  # why no further session may start
+
+    def may():
+        if not stop and next(started) >= most:
+            stop.append(f"{most} sessions have been started, which is the limit (--most)")
+        return not stop
+
+    def one(way, turn, name):
+        row = asked(lambda attempt: session(name, way, ways[way], places, logs / f"{turn}_{name}_{way}_{attempt}.log".replace(" ", "-")), way, first, may)
+        if row and "error" in row:
+            stop.append(f"{name}, {way}: {row['error']}")
+        return row
+
+    for turn, name in asks:
+        if stop:
+            break
+        with ThreadPoolExecutor(len(ways)) as pool:  # all ways at the same moment, so that a slow hour hits them all
+            for row in filter(None, pool.map(lambda way: one(way, turn, name), ways)):
+                rows.append({"turn": turn, **row})
+                print(turn, f"{name}, {row['way']}: {'ERROR ' + row['error'] if 'error' in row else 'right' if row['right'] else 'wrong'} {row['seconds']:.1f} s", row.get("tools", ""), "" if row["right"] else row.get("said", ""), flush=True)
+        if (turn, name) == asks[0]:  # to be looked at before the rest runs
+            print("loaded, by way:", json.dumps(first, indent=1), flush=True)
+        logs.with_suffix(".json").write_text(json.dumps({**about, "sessions": rows}, indent=1), "utf-8")  # at once, because sessions cost something
     show(rows, VERSION)
+    if stop:
+        sys.exit(f"stopped: {stop[0]}")
 
 
 if __name__ == "__main__":
