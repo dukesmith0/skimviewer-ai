@@ -22,9 +22,9 @@ Ten questions about CAD files, five times each, to the same AI: alone with its n
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 48 of 50 with 34,091 tokens with SkimViewer, 36 with 108,333 alone, 8 with 7,380 with a picture" src="assets/tokens-light.svg"></picture>
 
-[The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
+These are the answers to version 1 of the test. Version 2 has four more questions, on what an object is and what a file says about itself, and has not been run yet. [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
 
-- **Both misses are a tolerance** that is written in the file. SkimViewer cannot read those yet, and the AI said "not available". Alone, it gave a wrong value twice
+- **Both misses are a tolerance** that is written in the file. SkimViewer cannot read those yet, and the AI said "not available". Alone, it never found the tolerance, and twice gave a wrong value for another question
 - **A picture is quick,** but mostly the AI cannot tell from it, and says so
 - **The larger the file, the more it helps.** For the largest of 1,000 parts, the AI alone needed two and a half minutes and was right three times of five. With SkimViewer it took 11 s, and was right every time
 
@@ -52,13 +52,19 @@ claude plugin marketplace add dukesmith0/skimviewer-ai
 claude plugin install skimviewer-mcp@skimviewer
 ```
 
+For another folder, add a server of your own beside the plugin's, and repeat `--allow` for more. The assistant then has both: the plugin's tools read the folder you work in, the new ones `C:\Models`.
+
+```
+claude mcp add --scope user skimviewer "--" skimview mcp --allow "C:\Models"
+```
+
 Codex. It may read the folder that Codex is started in:
 
 ```
-codex mcp add skimviewer -- skimview mcp
+codex mcp add skimviewer "--" skimview mcp
 ```
 
-For another folder, add `--allow "C:\Models"` at the end, and repeat it for more. For very large files, also set the longer time limit in [`codex/config.toml`](codex/config.toml). There is no Codex plugin for this one, because Codex starts a plugin's server in the plugin's own folder, where your models are not.
+For another folder, add `--allow "C:\Models"` at the end, and repeat it for more. For very large files, also set a longer time limit: add the line `tool_timeout_sec = 600` under `[mcp_servers.skimviewer]` in `%USERPROFILE%\.codex\config.toml`, which the command has written. [`codex/config.toml`](codex/config.toml) shows the whole table. Do not add it a second time. There is no Codex plugin for this one, because Codex starts a plugin's server in the plugin's own folder, where your models are not.
 
 Claude Desktop and most others take this. In Claude Desktop it belongs in `claude_desktop_config.json`, under Settings > Developer > Edit Config:
 
@@ -110,7 +116,8 @@ Or copy the folder [`plugins/cli/skills/skimview`](plugins/cli/skills/skimview) 
 
 | Command | Does |
 |---|---|
-| `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Checks that every command in the skill exists. Seconds |
-| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The ten questions, 5 times in 3 ways. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://go.usa.gov/mGVm) |
+| `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Runs the commands of the skill and checks what its table says about them. Seconds |
+| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The 14 questions, 5 times in 3 ways. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0) |
+| `python tests/questions.py marks` | Checks how that test marks answers. Asks no AI |
 
 MIT license.

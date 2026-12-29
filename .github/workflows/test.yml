@@ -29,3 +29,4 @@ jobs:
           sha256sum --check --ignore-missing SHA256SUMS.txt
           7z x SkimViewer-portable.zip # makes the folder SkimViewer
       - run: python tests/connect.py SkimViewer/skimview.exe
+      - run: python tests/questions.py marks

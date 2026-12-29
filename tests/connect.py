@@ -1,5 +1,5 @@
 """Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something.
-Also checks that every command and option in the skill exists.
+Also runs the commands of the skill and checks what its table says about them.
 
     python tests/connect.py [SKIMVIEW.exe]
 """
@@ -9,6 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = {"inspect", "find", "measure", "section", "check", "render", "diff"}
+# What stands for a real value in the skill's table
+EXAMPLES = {"FILE": "bearing.step", "OLD": "bearing.step", "NEW": "bearing_new.step", "MM": "3.5", "b3": "b1", "b3.f17": "b1.f3"}
 
 
 def cube(size):
@@ -40,17 +42,45 @@ def talk(command, folder, start_in):
     return answers
 
 
-def skill(exe):
+def skill(exe, folder):
     text = (ROOT / "plugins/cli/skills/skimview/SKILL.md").read_text("utf-8")
-    rows = [line for line in text.splitlines() if line.startswith("| `skimview ")]
-    for row in rows:
-        name = row.split()[2]
-        shown = subprocess.run([exe, name, "--help"], capture_output=True, text=True, encoding="utf-8")
-        assert shown.returncode == 0, f"there is no command {name}"
-        for option in re.findall(r"--[a-z-]+", row):
-            assert option + " " in shown.stdout, f"{name} has no {option}"
-    assert TOOLS <= {row.split()[2] for row in rows}, "a command is missing in the skill"
-    print(f"Skill: all {len(rows)} commands and their options exist")
+    rows = {line.split()[2]: line for line in text.splitlines() if line.startswith("| `skimview ")}
+    missing = (TOOLS | {"export", "open"}) - set(rows)
+    assert not missing, f"missing in the skill: {', '.join(missing)}"
+
+    def run(arguments, code=0):
+        arguments = [EXAMPLES.get(a, a) for a in arguments]
+        done = subprocess.run([exe, *arguments], cwd=folder, env={**os.environ, "SKIMVIEW_CACHE": str(folder.parent / "cache")}, capture_output=True, text=True, encoding="utf-8")
+        assert done.returncode == code, f"skimview {' '.join(arguments)}: exit code {done.returncode}, not {code}. {done.stderr.strip().partition(chr(10))[0]}"
+        return done.stdout
+
+    helps = "".join(run([name, "--help"]) for name in rows)
+    for option in re.findall(r"--[a-z][a-z-]*", text):
+        assert re.search(option + r"(?![a-z-])", helps), f"no command has {option}"
+    for name, row in rows.items():
+        command, answers = row.split("|")[1:3]
+        command = command.strip(" `").split()[1:]
+        if name == "open":  # it would open a window
+            continue
+        if name == "check":
+            said = re.search(r"(\d) is a pass, (\d) a fail, (\d) not verified", answers)
+            assert said, f"check's row does not give the three exit codes: {answers}"
+            passes, fails, unverified = map(int, said.groups())
+            run(command, fails)  # the row's limits are not those of the bore, which is 20 mm
+            run([*command[:command.index("--min")], "--min", "19.9", "--max", "20.1"], passes)
+            run(["check", "cube.stl", "--value", "x_size", "--max", "11"], unverified)  # an STL file has no unit
+            continue
+        run(command)
+        option = None
+        for word in re.findall(r"`([^`]+)`", answers):
+            value = word  # a bare word is another value of the last option, as in `--expand parts`, `bodies`
+            if word.startswith("--"):
+                option, value = word.split()
+            assert option, f"{name}: what is {word}?"
+            run([*" ".join(command).split(" --")[0].split(), option, value])
+    size = json.loads(run(["inspect", "FILE", "--json"]))["envelope"]["size"]
+    assert all(abs(a - b) < 1e-3 for a, b in zip(size, (90, 60, 40), strict=True)), size
+    print(f"Skill: the {len(rows)} commands of its table are there, and do what it says")
 
 
 def main(exe=None):
@@ -60,7 +90,8 @@ def main(exe=None):
         folder.mkdir()
         (folder / "cube.stl").write_bytes(cube(10))
         (folder.parent / "secret.stl").write_bytes(cube(10))
-        shutil.copy(ROOT / "tests/models/bearing.step", folder)
+        for name in ("bearing.step", "bearing_new.step"):
+            shutil.copy(ROOT / "tests/models" / name, folder)
         claude = json.loads((ROOT / "plugins/mcp/.mcp.json").read_text("utf-8"))["mcpServers"]["skimviewer"]
         codex = tomllib.loads((ROOT / "codex/config.toml").read_text("utf-8"))["mcp_servers"]["skimviewer"]
         # Claude Code fills in the folder. Codex starts the server there.
@@ -74,7 +105,7 @@ def main(exe=None):
             assert refused["isError"] and "not in a folder" in refused["content"][0]["text"], refused
             assert not step.get("isError") and json.loads(step["content"][0]["text"])["bodies"] == 1, step
             print(f"{name}: seven tools, the right volume, a STEP file, and no file from outside the folder")
-    skill(exe)
+        skill(exe, folder)
 
 
 if __name__ == "__main__":
