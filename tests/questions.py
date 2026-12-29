@@ -14,6 +14,8 @@ calls are counted from its events, in which requests of sub-agents may be missin
 release and a new build, take turns: that is how to tell whether a change helped. Every try of a session is saved whole, in a
 folder named like the result and beside it. These logs have paths of this PC in them: they are not for publishing.
 No more sessions are started than --most says, and none after one has ended in an error: the run stops with what it has.
+What a session may do, the check of the auto permission mode decides, as in a fresh Claude Code: it costs time for each call
+that goes to it, by the same rule for every way, and its own requests may be missing from the tokens and dollars or included.
 
 To stay fair: the questions were written before the first run, and not after what SkimViewer is good at: it cannot read the
 tolerance in the tenth. The last four came with version 2, which has not been run yet: assets/answers.json is version 1.
@@ -37,10 +39,9 @@ WHAT = "What is this object? Give the usual name of this everyday mechanical par
 GEAR = r"^(?!.*\b(worm|bevel|helical|ring|internal|rack)\b).*\b(gear|gear ?wheel|cog|cog ?wheel|pinion|toothed wheel)s?( with .*)?$"
 HINGE = r"hinges?( joint| assembly)?( with .*)?$"
 
-# How a session is started. acceptEdits lets it change files in the question's folder, ALLOWED is what else needs no one to say yes
+# How a session is started. auto is what a fresh Claude Code starts in on a terminal, but not with -p. No rule allows anything
 FLAGS = ["--model", MODEL, "--effort", EFFORT, "--output-format", "stream-json", "--verbose", "--forward-subagent-text", "--strict-mcp-config", "--setting-sources", "",
-         "--no-session-persistence", "--permission-mode", "acceptEdits"]
-ALLOWED = "Read,Grep,Glob,WebSearch,WebFetch,Agent,Bash(python:*),Bash(pip:*),PowerShell(python:*),PowerShell(pip:*)"
+         "--no-session-persistence", "--permission-mode", "auto"]
 SET = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "DISABLE_AUTOUPDATER": "1",
        "PYTHONNOUSERSITE": "1", "PIP_REQUIRE_VIRTUALENV": "1", "PIP_CONFIG_FILE": os.devnull}
 # Of this PC's variables a session gets these only, which Windows, Git Bash, Python and Claude Code need: no token and no setting
@@ -157,7 +158,7 @@ def check():
     for events, want in [([said("a", {"type": "text"}), said("a", call), said("a", call), back(False), back(True), said("b", call, call), said("c")], (3, 4, 1)), ([said("a")], (1, 0, 0))]:
         got = counted(events)
         assert (got["requests"], got["steps"], got["failed"]) == want, got
-    fine = {"tools": ["Read"], "mcp_servers": [], "plugins": [], "model": "m", "skills": ["built-in"]}
+    fine = {"tools": ["Read"], "mcp_servers": [], "plugins": [], "model": "m", "permissionMode": "auto", "skills": ["built-in"]}
     foreign, skill, first = {**fine, "mcp_servers": [{"name": "other", "status": "connected"}]}, {**fine, "skills": ["built-in", "mine"]}, {}
     ours = {**fine, "tools": ["Read", "mcp__skimviewer__inspect"], "mcp_servers": [{"name": "skimviewer", "status": "connected"}]}
     for way, events, refused in (("alone", [fine], 0), ("alone", [foreign, skill, fine], 2), ("skimviewer", [ours], 0), ("skimviewer", [{**ours, "skills": skill["skills"]}] * 3, 3),
@@ -170,6 +171,7 @@ def check():
         assert (row and row["refused"]) == want, row
     for plugin, good in ({"name": "cc-plugin-flag", "path": "builtin", "source": "cc-plugin-flag@builtin"}, True), ({"name": "cc-plugin-x", "path": "C:/somebody", "source": "cc-plugin-x@elsewhere"}, False):
         assert (not loaded({**fine, "plugins": [plugin]}, [])[1]) == good, plugin
+    assert loaded({**fine, "permissionMode": "default"}, [])[1], "a session that would be refused what a fresh one may do"
     published = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))["sessions"]
     changed = [r for r in published if mark(r["question"], r["said"]) != r["right"]]
     assert not changed, changed
@@ -208,6 +210,8 @@ def loaded(event, ours):
     servers = {s["name"]: s["status"] for s in event.get("mcp_servers", [])}
     wrong = [f"no field {key}" for key in ("tools", "mcp_servers", "plugins", "model") if key not in event]
     wrong += [f"MCP servers {servers}"] if servers != dict.fromkeys(ours, "connected") else []
+    if event.get("permissionMode") != "auto":  # where auto is not to be had, Claude Code starts in one that refuses nearly all
+        wrong.append(f"permission mode {event.get('permissionMode')}")
     wrong += [f"tool {t}" for t in event.get("tools", []) if t.startswith("mcp__") and t.split("__")[1] not in ours]
     # Claude Code lists plugins of its own. Both marks, so that somebody's plugin with a similar name does not pass
     wrong += [f"plugin {called(p)}" for p in event.get("plugins", []) if not (p.get("path") == "builtin" and str(p.get("source")).endswith("@builtin"))]
@@ -260,7 +264,7 @@ def session(name, way, exe, places, log):
         prompt = (f"{' and '.join(files)} in {folder}: {text}\n\nUse your tools. Never guess: if a value is not in the file or cannot be found out reliably, it is \"{NOT}\". "
                   f"End with only one JSON object with these keys and short values without a unit: {', '.join(want)}")
         subprocess.run([sys.executable, "-m", "venv", home], check=True, capture_output=True)  # before Claude Code starts, so not in its seconds
-        command = ["claude", "-p", *FLAGS, "--mcp-config", str(config), "--allowedTools", ALLOWED + (",mcp__skimviewer" if server else "")]
+        command = ["claude", "-p", *FLAGS, "--mcp-config", str(config)]
         # Files, not pipes: a python or skimview that the session leaves running would hold a pipe open, and this script would wait for it
         with tempfile.TemporaryFile() as told, tempfile.TemporaryFile() as complained:
             claude = subprocess.Popen([shutil.which(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=told, stderr=complained, cwd=folder, env=clean(home))
@@ -373,7 +377,7 @@ def main():
     logs.mkdir(parents=True, exist_ok=True)
     about = {"version": VERSION, "model": MODEL, "effort": EFFORT, "date": f"{when:%Y-%m-%d %H:%M}", "programs": {w: {"file": e.name, "sha256": hashlib.sha256(e.read_bytes()).hexdigest(),
              "version": subprocess.run([e, "--version"], capture_output=True, text=True).stdout.strip()} for w, e in ways.items() if w.startswith("skimviewer")}}
-    about |= {"started": {"flags": FLAGS, "allowed": ALLOWED, "environment": SET}, "claude_code": subprocess.run([shutil.which("claude"), "--version"], capture_output=True, text=True).stdout.strip(), "loaded": first}
+    about |= {"started": {"flags": FLAGS, "environment": SET}, "claude_code": subprocess.run([shutil.which("claude"), "--version"], capture_output=True, text=True).stdout.strip(), "loaded": first}
     order, questions = random.Random(), args.questions.split(",")
     asks = [(turn, name) for turn in range(args.repeat) for name in order.sample(questions, len(questions))]
     most = len(asks) * len(ways) if args.most is None else args.most
