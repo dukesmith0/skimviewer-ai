@@ -21,12 +21,13 @@ No more sessions are started than --most says, and none after one has ended in a
 What a session may do, the check of the auto permission mode decides, as in a fresh Claude Code: it costs time for each call
 that goes to it, by the same rule for every way, and its own requests may be missing from the tokens and dollars or included.
 
-To stay fair: the questions of version 2, which has not been run yet, were written by an AI that was asked for what people
+To stay fair: the questions of version 2 were written by an AI that was asked for what people
 really ask in workshops and forums. It had seen the names of SkimViewer's tools, but chose without trying them. Two, "wall"
 and "weight", are the maintainer's choice. Two, "tolerance" and "material", SkimViewer could not
 answer when they were written. Because of "material" it now lists the notes of a drawing. Tolerances it still does not read.
 So the table also has a line without "material". One,
-"closed mesh", is only yes or no. assets/answers.json is version 1: of its ten questions only the answers are still here, to mark
+"closed mesh", is only yes or no. Which of SkimViewer's texts for an AI help was tried with 56 sessions on these same questions,
+before the first run that is published. That favors SkimViewer a little. assets/answers.json is version 1: of its ten questions only the answers are still here, to mark
 it. The answers come from formulas, from NIST's drawings and from what we made, never from SkimViewer, and this script marks
 them. Model, prompt, files and time limit are the same for all. If a question has to change, raise VERSION, and compare only
 results of the same one. No file of anybody's own is used, because the AI's provider gets to see them.
@@ -50,6 +51,7 @@ MARGIN = {"count": 0, "m8x25": 0, "m6x30": 0, "m6_nut": 0, "pieces": 0,
 # An ID, ours or of the STEP file, only says where: what stands after it is the answer. A number in a list does so before a word
 ID = r"(?:(?:body|face|edge|part|solid) )?(?:#\d+|b\d+(?:\.[fe]\d+(?:\s*(?:-|to)\s*[fe]?\d+)?)?)"
 IN_LIST = r"(?:(?:body|part|item|no\.?|number) )?\d{1,2}"
+KIND = r"(?:stainless steel|astm a ?\d+(?:/a ?\d+m)?(?: stainless steel)?)(?: sheet| plate)?"  # after which the grade may stand
 LEVELS = "simple", "middle", "several steps"
 
 # How a session is started. auto is what a fresh Claude Code starts in on a terminal, but not with -p. No rule allows anything
@@ -114,7 +116,7 @@ VERSION_1 = {
 
 def right(answer, want, within=0.005):
     answer = re.sub(r"\b(is|does|has|was)n['\u2019]t\b", r"\1 not", str(answer).strip().lower().replace("_", " "))
-    lead = f"(?:{ID}|{IN_LIST})" if isinstance(want, list) else ID
+    lead = f"(?:{ID}|{IN_LIST}|{KIND})" if isinstance(want, list) else ID
     in_brackets = r"[(\[]((?:[^()\[\]]|\([^()]*\))*)[)\]]"
     answer = re.sub(rf"^{lead}(?:\s*(?:,|and)\s*{ID})*\s*(?:{in_brackets}|[:,=]\s*)", r"\1", answer)  # "b31 (M8x30)" says M8x30
     answer = re.split(r"[;(]|,(?!\d| \d{4})|(?<!\bapprox)(?<!\bca)\.(?:\s|$)", answer)[0].strip()  # what is said first counts, not the remarks after it
@@ -125,7 +127,10 @@ def right(answer, want, within=0.005):
     if want == NOT:
         return bool(unknown)
     if isinstance(want, list) and NOT in want:  # "no" or not stated, but no thread named
-        return not re.search(r"\byes\b|\bm ?\d", answer) and bool(unknown or re.search(r"\b(no|not|none|false|unspecified|unstated|undefined|nothing)\b", answer))
+        none = r"\b(no|not|none|false|unspecified|unstated|undefined|unknown|unavailable|n/a|cannot|can't|nothing)\b"
+        before = re.split(r" [-\u2013\u2014] ", answer)[0]
+        said = before if re.search(none, before) else answer  # "no - 6.8 mm would suit M8" names none
+        return not re.search(r"\byes\b|\bm ?\d", said) and bool(unknown or re.search(none, said))
     if want == NO:  # "not watertight" says no, but "not verified" and "not enough information" say nothing
         said = re.search(r"\bnot (\w+ ){0,2}(closed|watertight|enough|sufficient|within|only)\b(?! (information|info|data))", answer) or not unknown and re.search(r"\b(no|false)\b", re.split(r"\bnot\b", answer)[0])
         return bool(said) and not re.search(r"\b(yes|true)\b", answer)
@@ -208,7 +213,12 @@ def check():
         ("what is it", piece("hinge", 2), 0),
         ("tolerance", within("no", 0.425), 0), ("tolerance", within("no", 0.4234), 1), ("tolerance", within("no", 0.4236), 0), ("tolerance", within("no", 0.422), 0), ("tolerance", within(NOT, 0.423), 0),
         ("tolerance", within("no", 0.423), 1), ("tolerance", within("No, it is over", "0.423 in"), 1), ("tolerance", within("yes", 0.435), 0), ("tolerance", within("no", 0.435), 0), ("tolerance", within("yes", 0.423), 0),
-        *[("material", matter("yes", said), 1) for said in (304, "304 (stainless)", "AISI 304", "SS304", "304 SST")],
+        *[("material", matter("yes", said), 1) for said in (304, "304 (stainless)", "AISI 304", "SS304", "304 SST", "Stainless steel (304)", "Stainless steel, type 304", "ASTM A240, Type 304",
+                                                            "ASTM A240/A240M stainless steel, 304", "stainless steel sheet: 304")],
+        *[("material", matter("yes", said), 0) for said in ("stainless steel (304L)", "stainless steel, 316", "stainless steel, ASTM A240", "ASTM A240, 304 or 316", "stainless steel, not 304")],
+        *[("blind holes", bore(said, 6.8), 1) for said in ("no - 6.8 mm would suit M8", "not stated \u2013 M8 likely", "6.8 mm holes - not stated", "plain holes - no thread stated", "unavailable - M8 likely")],
+        *[("blind holes", bore(said, 6.8), 0) for said in ("M8 - not stated", "threaded - M8 with no depth")],
+        ("what is it", piece("stainless steel hinge, 3 parts", 3), 1),
         *[("material", matter("yes", said), 0) for said in ("316", "304L", "ASTM A240", "stainless steel")], ("material", matter("no", NOT), 0),
     ]
     for name in QUESTIONS:
