@@ -6,8 +6,13 @@ with one picture of 512 px, and with its normal tools and SkimViewer.
     python tests/questions.py join OUT.json RESULT.json...   the same, and saves them as one run. The published one is assets/answers.json
     python tests/questions.py marks                      checks the marking, without asking anything
 
-Every question is a session of its own, as people ask. Its seconds, tokens and steps are what Claude Code reports. Two or
-more programs, such as the last release and a new build, take turns: that is how to tell whether a change helped.
+Every question is a session of its own, as people ask, in a Claude Code as it is right after installing: its own system
+prompt and tools, and of whoever runs this no settings, CLAUDE.md, memory, plugins, skills or servers. Each session has a
+Python of its own, so what it installs with pip is gone with it. The ways differ only in the files and in our server.
+Seconds, tokens (with those of sub-agents) and dollars are what Claude Code reports. Steps, requests to the AI and failed
+calls are counted from its events, in which requests of sub-agents may be missing. Two or more programs, such as the last
+release and a new build, take turns: that is how to tell whether a change helped. Every try of a session is saved whole, in a
+folder named like the result and beside it. These logs have paths of this PC in them: they are not for publishing.
 
 To stay fair: the questions were written before the first run, and not after what SkimViewer is good at: it cannot read the
 tolerance in the tenth. The last four came with version 2, which has not been run yet: assets/answers.json is version 1.
@@ -15,14 +20,14 @@ The answers come from formulas, from NIST's drawings, from what we made and from
 this script marks them. Model, prompt, files and time limit are the same for all. If a question has to change, raise
 VERSION, and compare only results of the same one. No file of anybody's own is used, because the AI's provider gets to see them.
 
-It uses the plan of whoever is signed in to Claude Code. FOLDER is NIST-PMI-STEP-Files from https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0
+It uses the plan of whoever is signed in to Claude Code, and its sessions run on this PC, with the web and with Python. FOLDER is NIST-PMI-STEP-Files from https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0
 """
 import argparse, datetime, hashlib, json, math, os, random, re, shutil, statistics, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION, MODEL, EFFORT, LIMIT = 2, "claude-haiku-5-5", "medium", 300  # seconds. Whoever needs longer has no answer
+VERSION, MODEL, EFFORT, LIMIT = 2, "claude-haiku-5-5", "medium", 900  # seconds, enough to install a CAD library first. Whoever needs longer has no answer
 PI, NOT = math.pi, "not available"
 OUTLINE = 90 * 60 - 50 - 300 * (1 - PI / 4) - 49 * PI  # of the plate in models/make.py, less its four small holes
 
@@ -30,6 +35,13 @@ WHAT = "What is this object? Give the usual name of this everyday mechanical par
 # A hinge pin is no hinge, and a worm gear not this one
 GEAR = r"^(?!.*\b(worm|bevel|helical|ring|internal|rack)\b).*\b(gear|gear ?wheel|cog|cog ?wheel|pinion|toothed wheel)s?( with .*)?$"
 HINGE = r"hinges?( joint| assembly)?( with .*)?$"
+
+# How a session is started. acceptEdits lets it change files in the question's folder, ALLOWED is what else needs no one to say yes
+FLAGS = ["--model", MODEL, "--effort", EFFORT, "--output-format", "stream-json", "--verbose", "--forward-subagent-text", "--strict-mcp-config", "--setting-sources", "",
+         "--no-session-persistence", "--permission-mode", "acceptEdits"]
+ALLOWED = "Read,Grep,Glob,WebSearch,WebFetch,Agent,Bash(python:*),Bash(pip:*),PowerShell(python:*),PowerShell(pip:*)"
+SET = {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_CLAUDEAI_MCP_SERVERS": "false", "DISABLE_AUTOUPDATER": "1",
+       "PYTHONNOUSERSITE": "1", "PIP_REQUIRE_VIRTUALENV": "1", "PIP_CONFIG_FILE": os.devnull}
 
 # Files, the question, and the answer to each part: a number (right within 0.5 %, a count exactly) or patterns of which one
 # must be in what is said first, in small letters and with spaces for hyphens.
@@ -103,16 +115,80 @@ def check():
         ("property", {"company": "ACME", "cage_code": "64JW1"}, 1), ("property", {"company": "NIST", "cage_code": "64JW1"}, 0),
     ]:
         assert mark(name, said) == bool(good), (name, said)
+    said = lambda id, *blocks: {"type": "assistant", "message": {"id": id, "content": list(blocks)}}
+    call, back = {"type": "tool_use", "name": "Read"}, lambda bad: {"type": "user", "message": {"content": [{"type": "tool_result", "is_error": bad}]}}
+    for events, want in [([said("a", {"type": "text"}), said("a", call), said("a", call), back(False), back(True), said("b", call, call), said("c")], (3, 4, 1)), ([said("a")], (1, 0, 0))]:
+        got = counted(events)
+        assert (got["requests"], got["steps"], got["failed"]) == want, got
+    fine = {"tools": ["Read"], "mcp_servers": [], "plugins": [], "model": "m", "skills": ["built-in"]}
+    foreign, skill, first = {**fine, "mcp_servers": [{"name": "other", "status": "connected"}]}, {**fine, "skills": ["built-in", "mine"]}, {}
+    for events, refused in ([fine], 0), ([foreign, skill, fine], 2), ([skill] * 3, 3):  # a made-up session function, which gets one first event each time
+        left = iter(events)
+        row = asked(lambda _: {"loaded": loaded(next(left), [])}, "alone", first)
+        assert (row["refused"], "error" in row, next(left, None)) == (refused, refused == 3, None), row
     published = json.loads((HERE.parent / "assets/answers.json").read_text("utf-8"))["sessions"]
     changed = [r for r in published if mark(r["question"], r["said"]) != r["right"]]
     assert not changed, changed
     print("the marking is right, and all", len(published), "published answers keep their marks")
 
 
-def session(name, way, exe, places):
-    """One question. Returns whether every part of the answer is right, and what it took."""
+def counted(events):
+    """How often the AI was asked, its calls, and how many came back as an error. One answer of the AI comes as an event for each
+    of its blocks, all with the same message id."""
+    ids, used, failed = set(), [], 0
+    for event in events:
+        if event["type"] in ("assistant", "user"):
+            message = event["message"]
+            blocks = message["content"] if isinstance(message["content"], list) else []
+            if event["type"] == "assistant" and message.get("model") != "<synthetic>":  # written by Claude Code itself
+                ids.add(message["id"])
+            used += [c["name"].split("__")[-1] for c in blocks if c["type"] == "tool_use"]
+            failed += sum(c["type"] == "tool_result" and bool(c.get("is_error")) for c in blocks)
+    return {"requests": len(ids), "steps": len(used), "tools": used, "failed": failed}
+
+
+def nameless(text):  # results are published
+    return re.sub(re.escape(Path.home().name), "(me)", text, flags=re.I)
+
+
+def called(entry):
+    """The name of a tool, skill, server or plugin in the first event, and never a path."""
+    text = str(entry.get("name", "?") if isinstance(entry, dict) else entry)
+    return "(path)" if "/" in text or chr(92) in text else nameless(text)
+
+
+def loaded(event, ours):
+    """From the first event of a session: the names of what it started with, and what is there that nobody asked for."""
+    names = {key: sorted(map(called, value)) for key, value in event.items() if isinstance(value, (list, dict))}
+    names |= {key: event.get(key) for key in ("model", "permissionMode", "output_style")} | {"fields": sorted(event)}
+    servers = {s["name"]: s["status"] for s in event.get("mcp_servers", [])}
+    wrong = [f"no field {key}" for key in ("tools", "mcp_servers", "plugins", "model") if key not in event]
+    wrong += [f"MCP servers {servers}"] if servers != dict.fromkeys(ours, "connected") else []
+    wrong += [f"tool {t}" for t in event.get("tools", []) if t.startswith("mcp__") and t.split("__")[1] not in ours]
+    wrong += [f"{key}: {names[key]}" for key in ("plugins", "plugin_errors", "mcp_server_errors") if event.get(key)]
+    return names, wrong
+
+
+def asked(once, way, first):
+    """One question. After the session has ended, what it had loaded is compared with the first accepted one of its way, because
+    built-in skills and agents have no documented list. With anything else it is asked again, at most twice."""
+    for refused in range(3):
+        row = once(refused + 1)
+        names, wrong = row.pop("loaded", (None, []))
+        if names and not wrong:
+            same = first.get(way, names)
+            wrong = [f"{key} is {names.get(key)}, at first {same.get(key)}" for key in {**same, **names} if names.get(key) != same.get(key)]
+        if not wrong:
+            if names:
+                first.setdefault(way, names)
+            return {**row, "refused": refused}
+    return {**row, "error": "refused: " + "; ".join(wrong), "refused": 3}
+
+
+def session(name, way, exe, places, log):
+    """One question. Returns whether every part of the answer is right, and what it took. Saves all of it in the file log."""
     files, text, want = QUESTIONS[name]
-    folder = Path(tempfile.mkdtemp(prefix="question "))
+    folder, home = (Path(tempfile.mkdtemp(prefix=p)) for p in ("question ", "python "))  # only the question's files are in the first
     server = {}
     try:
         for file in files:
@@ -123,49 +199,64 @@ def session(name, way, exe, places):
                 (folder / file).unlink()
             files = [str(Path(f).with_suffix(".png")) for f in files]
         if way not in ("alone", "picture"):  # with an empty cache, as for a file that nobody has opened yet
-            server = {"skimviewer": {"command": str(exe), "args": ["mcp", "--allow", str(folder)], "env": {"SKIMVIEW_CACHE": str(folder / "cache")}}}
-        config = folder / "servers.json"
+            server = {"skimviewer": {"command": str(exe), "args": ["mcp", "--allow", str(folder)], "env": {"SKIMVIEW_CACHE": str(home / "cache")}}}
+        config = home / "servers.json"
         config.write_text(json.dumps({"mcpServers": server}), "utf-8")
         prompt = (f"{' and '.join(files)} in {folder}: {text}\n\nUse your tools. Never guess: if a value is not in the file or cannot be found out reliably, it is \"{NOT}\". "
                   f"End with only one JSON object with these keys and short values without a unit: {', '.join(want)}")
-        tools = "Read" if way == "picture" else "Read,Grep,Bash"
-        allowed = tools.replace("Bash", "Bash(python:*)") + (",mcp__skimviewer" if server else "")
-        command = ["claude", "-p", "--model", MODEL, "--effort", EFFORT, "--output-format", "stream-json", "--verbose", "--strict-mcp-config", "--mcp-config", str(config), "--setting-sources", "", "--no-session-persistence",
-                   "--system-prompt", "You answer questions about CAD files.", "--tools", tools, "--allowedTools", allowed]
-        out = {"question": name, "way": way, "right": False, "seconds": LIMIT}
-        try:
-            done = subprocess.run([shutil.which(command[0]), *command[1:]], input=prompt, capture_output=True, encoding="utf-8", errors="replace", cwd=folder, timeout=LIMIT, env=clean())
-        except subprocess.TimeoutExpired:
-            return {**out, "said": f"nothing after {LIMIT} s"}
-        events = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
-        if not events:
-            return {**out, "error": done.stderr[-800:]}
-        first, last = events[0], events[-1]
-        if last.get("type") != "result" or last.get("is_error") or [s["status"] for s in first["mcp_servers"]] != ["connected"] * len(server):
-            return {**out, "error": (done.stdout[-800:] + done.stderr[-800:])}  # not an answer: to be asked again
+        subprocess.run([sys.executable, "-m", "venv", home], check=True, capture_output=True)  # before Claude Code starts, so not in its seconds
+        command = ["claude", "-p", *FLAGS, "--mcp-config", str(config), "--allowedTools", ALLOWED + (",mcp__skimviewer" if server else "")]
+        out = {"question": name, "way": way, "right": False, "seconds": LIMIT, "log": f"{log.parent.name}/{log.name}"}
+        # Files, not pipes: a python or skimview that the session leaves running would hold a pipe open, and this script would wait for it
+        with tempfile.TemporaryFile() as told, tempfile.TemporaryFile() as complained:
+            claude = subprocess.Popen([shutil.which(command[0]), *command[1:]], stdin=subprocess.PIPE, stdout=told, stderr=complained, cwd=folder, env=clean(home))
+            late = False
+            try:
+                claude.communicate(prompt.encode(), timeout=LIMIT)
+            except subprocess.TimeoutExpired:
+                late = True
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(claude.pid)], capture_output=True)  # with everything that it started
+                claude.wait()
+            told.seek(0), complained.seek(0)
+            written = [f.read() for f in (told, complained)]
+        asked_for = json.dumps({"prompt": prompt, "command": command, "servers.json": {"mcpServers": server}, "ran into the limit": late})
+        log.write_bytes(b"\n".join([asked_for.encode(), written[0], b"--- stderr", written[1]]))  # before anything reads it, so that a surprise is kept too
+        stdout, stderr = (w.decode("utf-8", "replace") for w in written)
+        lines = stdout.split("\n")[:-1] if late else stdout.split("\n")  # a killed session's last line may be cut off
+        events = [json.loads(line) for line in lines if line.startswith("{")]
+        first = next((e for e in events if e.get("subtype") == "init"), {})
+        if events:
+            out["loaded"] = loaded(first, list(server))
+        if late:
+            return {**out, **{k: v for k, v in counted(events).items() if k in ("requests", "failed")}, "said": f"nothing after {LIMIT} s"}
+        results = [e for e in events if e["type"] == "result"]  # a sub-agent that ends late adds one
+        if not results or results[-1].get("is_error"):
+            return {**out, "error": nameless(stdout)[-800:] + nameless(stderr)[-800:]}  # not an answer: to be asked again
+        last = results[-1]
         found = re.findall(r"\{[^{}]*\}", last["result"])
         try:
             answers = json.loads(found[-1])
         except (IndexError, ValueError):
             answers = {}
-        used, use = [], last["usage"]
-        for event in events:
-            if event["type"] == "assistant":
-                used += [c["name"].split("__")[-1] for c in event["message"]["content"] if c["type"] == "tool_use"]
-        return {**out, "right": mark(name, answers), "seconds": last["duration_ms"] / 1000,
-                "seconds_outside_the_ai": max(0, last["duration_ms"] - last["duration_api_ms"]) / 1000, "steps": len(used), "tools": used,
-                "tokens_read": use["input_tokens"] + use["cache_creation_input_tokens"] + use["cache_read_input_tokens"], "tokens_written": use["output_tokens"],
-                "usd": last["total_cost_usd"], "said": answers or last["result"][-300:], "model": first["model"], "claude_code": first["claude_code_version"]}
+        use = last["modelUsage"].values()  # "usage" leaves out the sub-agents
+        seconds = sum(r["duration_ms"] for r in results) / 1000
+        return {**out, "right": mark(name, answers), "seconds": seconds, "seconds_outside_the_ai": max(0, seconds - last["duration_api_ms"] / 1000), **counted(events),
+                "denied": list({d["tool_use_id"]: d["tool_name"] for r in results for d in r.get("permission_denials", [])}.values()),
+                "tokens_read": sum(u["inputTokens"] + u["cacheReadInputTokens"] + u["cacheCreationInputTokens"] for u in use), "tokens_written": sum(u["outputTokens"] for u in use),
+                "usd": last["total_cost_usd"], "said": answers or nameless(last["result"])[-300:], "model": first.get("model"), "claude_code": first.get("claude_code_version")}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+        shutil.rmtree(home, ignore_errors=True)
 
 
-def clean():
-    """The same search path for every way: Python without a CAD library, and no SkimViewer that an AI alone could find."""
+def clean(home):
+    """The same for every way: nothing of the Claude Code that this may be started from, a search path without SkimViewer and
+    CAD programs, and the Python in the folder home, which pip cannot leave by itself."""
     windows = os.environ["SystemRoot"]
-    path = [str(Path(sys.executable).parent), rf"{windows}\System32", windows, str(Path(shutil.which("git")).parent), str(Path(shutil.which("claude")).parent)]
-    others = {k: v for k, v in os.environ.items() if k != "CLAUDE_EFFORT"}  # that of the session that starts this test
-    return {**others, "PATH": os.pathsep.join(path), "PYTHONNOUSERSITE": "1"}
+    path = [str(home / "Scripts"), rf"{windows}\System32", rf"{windows}\System32\WindowsPowerShell\v1.0", windows, str(Path(shutil.which("git")).parent), str(Path(shutil.which("claude")).parent)]
+    others = {k: v for k, v in os.environ.items() if k == "CLAUDE_CONFIG_DIR" or not re.match("CLAUDE|ANTHROPIC|ENABLE_|DISABLE_|MCP_|PIP_|PYTHON|CONDA|BASH_ENV|PWD|OLDPWD", k)}
+    # HOME: Git Bash then reads no profile, which could put another Python first
+    return {**others, **SET, "PATH": os.pathsep.join(path), "HOME": str(home), "VIRTUAL_ENV": str(home), "PIP_CACHE_DIR": str(home / "pip-cache")}
 
 
 def middle(rows, key):
@@ -174,13 +265,22 @@ def middle(rows, key):
 
 def show(rows, version):
     good = [r for r in rows if "error" not in r]
+    ways = dict.fromkeys(r["way"] for r in rows)
     for name in [*dict.fromkeys(r["question"] for r in rows), "all"]:
-        for way in dict.fromkeys(r["way"] for r in rows):
+        for way in ways:
             some = [r for r in good if r["way"] == way and name in (r["question"], "all")]
             full = [r for r in some if "steps" in r]
             if full:
+                seen = [r for r in some if "requests" in r]  # older results have neither
+                more = f"{middle(seen, 'requests'):.0f}, failed calls {sum(r['failed'] for r in seen)}" if seen else "-, failed calls -"
                 print(f"{name:16} {way:13} right {sum(r['right'] for r in some)} of {len(some)}, {middle(some, 'seconds'):.1f} s ({min(r['seconds'] for r in some):.1f} to {max(r['seconds'] for r in some):.1f}), "
-                      f"{middle(full, 'steps'):.0f} steps, tokens read {middle(full, 'tokens_read'):.0f}, written {middle(full, 'tokens_written'):.0f}")
+                      f"{middle(full, 'steps'):.0f} steps, tokens read {middle(full, 'tokens_read'):.0f}, written {middle(full, 'tokens_written'):.0f}, requests {more}")
+    if any("refused" in r for r in rows):
+        print("sessions refused for what they had loaded:", ", ".join(f"{way} {sum(r.get('refused', 0) for r in rows if r['way'] == way)}" for way in ways))
+        print("sessions that ran into the limit:", ", ".join(f"{way} {sum(str(r.get('said')).startswith('nothing after') for r in rows if r['way'] == way)}" for way in ways))
+    count = {way: sum(r["way"] == way for r in good) for way in ways}
+    if len(set(count.values())) > 1:
+        print("NOT THE SAME NUMBER OF SESSIONS FOR EVERY WAY:", count)
     print(len(rows), "sessions,", len(rows) - len(good), "of them failed and do not count;", f"version {version} of the questions; {sum(r.get('usd', 0) for r in rows):.2f} dollars at list price")
 
 
@@ -190,7 +290,7 @@ def main():
     if sys.argv[1:2] in (["show"], ["join"]):
         *out, first = sys.argv[2:4] if sys.argv[1] == "join" else sys.argv[2:3]
         runs = [json.loads(Path(f).read_text("utf-8")) for f in [first, *sys.argv[3 + len(out):]]]
-        assert len({json.dumps([r["version"], r["model"], r["effort"], r["programs"]]) for r in runs}) == 1, "these runs asked other questions or used other programs"
+        assert len({json.dumps([r["version"], r["model"], r["effort"], r["programs"], r.get("started")]) for r in runs}) == 1, "these runs asked other questions or used other programs"
         rows = [{**r, "right": "error" not in r and mark(r["question"], r.get("said"))} for run in runs for r in run["sessions"]]  # as this script marks now
         for file in out:
             Path(file).write_text(json.dumps({**runs[0], "sessions": rows}, indent=1), "utf-8")
@@ -208,25 +308,29 @@ def main():
     if "skimviewer" in args.ways.split(","):
         ways |= {"skimviewer" if i == 0 else f"skimviewer {i + 1}": exe for i, exe in enumerate(args.exe)}
     libraries = "OCP cadquery build123d FreeCAD OCC trimesh meshio steputils gmsh".split()
-    look = subprocess.run(["python", "-c", f"import importlib.util as u; print([m for m in {libraries} if u.find_spec(m)])"], capture_output=True, text=True, env=clean(), check=True).stdout.strip()
+    look = subprocess.run([sys.executable, "-c", f"import importlib.util as u; print([m for m in {libraries} if u.find_spec(m)])"], capture_output=True, text=True, env=clean(Path(sys.prefix)), check=True).stdout.strip()
     check()
     assert look == "[]", f"this Python has CAD libraries, so the AI alone would not be alone: {look}"
     places = [HERE / "models", args.models / "generated", args.models / "stl", args.nist]
     for files, *_ in QUESTIONS.values():
         assert all(any((p / f).exists() for p in places) for f in files), files
-    rows = []
-    args.out.mkdir(parents=True, exist_ok=True)
+    rows, first = [], {}
     when = datetime.datetime.now()
+    logs = args.out / f"{when:%Y-%m-%d-%H%M}"
+    logs.mkdir(parents=True, exist_ok=True)
     about = {"version": VERSION, "model": MODEL, "effort": EFFORT, "date": f"{when:%Y-%m-%d %H:%M}", "programs": {w: {"file": e.name, "sha256": hashlib.sha256(e.read_bytes()).hexdigest(),
              "version": subprocess.run([e, "--version"], capture_output=True, text=True).stdout.strip()} for w, e in ways.items() if w.startswith("skimviewer")}}
+    about |= {"started": {"flags": FLAGS, "allowed": ALLOWED, "environment": SET}, "claude_code": subprocess.run([shutil.which("claude"), "--version"], capture_output=True, text=True).stdout.strip(), "loaded": first}
     order = random.Random()
     for turn in range(args.repeat):
         for name in order.sample(args.questions.split(","), len(args.questions.split(","))):
             with ThreadPoolExecutor(len(ways)) as pool:  # all ways at the same moment, so that a slow hour hits them all
-                for row in pool.map(lambda way: session(name, way, ways[way], places), ways):
+                for row in pool.map(lambda way: asked(lambda attempt: session(name, way, ways[way], places, logs / f"{turn}_{name}_{way}_{attempt}.log".replace(" ", "-")), way, first), ways):
                     rows.append({"turn": turn, **row})
                     print(turn, f"{name}, {row['way']}: {'ERROR ' + row['error'] if 'error' in row else 'right' if row['right'] else 'wrong'} {row['seconds']:.1f} s", row.get("tools", ""), "" if row["right"] else row.get("said", ""), flush=True)
-            (args.out / f"{when:%Y-%m-%d-%H%M}.json").write_text(json.dumps({**about, "sessions": rows}, indent=1), "utf-8")  # at once, because sessions cost something
+            if len(rows) == len(ways):  # to be looked at before the rest runs
+                print("loaded, by way:", json.dumps(first, indent=1), flush=True)
+            logs.with_suffix(".json").write_text(json.dumps({**about, "sessions": rows}, indent=1), "utf-8")  # at once, because sessions cost something
     show(rows, VERSION)
 
 
