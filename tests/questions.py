@@ -23,7 +23,8 @@ that goes to it, by the same rule for every way, and its own requests may be mis
 
 To stay fair: the questions of version 2, which has not been run yet, were written by an AI that was asked for what people
 really ask in workshops and forums. It had seen the names of SkimViewer's tools, but chose without trying them. Two, "wall"
-and "weight", are the maintainer's choice. Two, "tolerance" and "material", are about notes that SkimViewer does not read. One,
+and "weight", are the maintainer's choice. Two, "tolerance" and "material", SkimViewer could not
+answer when they were written. Because of "material" it now lists the notes of a drawing. Tolerances it still does not read. One,
 "closed mesh", is only yes or no. assets/answers.json is version 1: of its ten questions only the answers are still here, to mark
 it. The answers come from formulas, from NIST's drawings and from what we made, never from SkimViewer, and this script marks
 them. Model, prompt, files and time limit are the same for all. If a question has to change, raise VERSION, and compare only
