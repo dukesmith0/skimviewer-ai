@@ -14,7 +14,7 @@ You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer) 0.1.
 
 ## What an AI gains from it
 
-**Answers in 0.41 of the time and with a third fewer tokens, but not more right ones.** 14 questions about CAD files, as people ask them in workshops and forums, five times each, to the same AI: alone with its normal tools, and with SkimViewer.
+**Answers in 0.40 of the time and with a third fewer tokens, but not more right ones.** 14 questions about CAD files, as people ask them in workshops and forums, five times each, to the same AI: alone with its normal tools, and with SkimViewer.
 
 **The AI is Claude Haiku 5.5** at medium effort. No other model was tested, and with another one it may come out differently.
 
@@ -22,7 +22,7 @@ You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer) 0.1.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 56 of 70 with 100,545 tokens with SkimViewer, 58 of 70 with 189,686 alone" src="assets/tokens-light.svg"></picture>
 
-The graphs show the middle answer of each. Compared question by question, SkimViewer takes 0.41 of the time (0.29 to 0.58) and 0.66 of the tokens (0.52 to 0.83). [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-and-with-skimviewer), and [every answer](assets/answers.json).
+The graphs show the middle answer of each. Compared question by question, SkimViewer takes 0.40 of the time (0.28 to 0.58) and 0.66 of the tokens (0.52 to 0.83). [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-and-with-skimviewer), and [every answer](assets/answers.json).
 
 - **It helps with measuring.** The thinnest wall of a part was right five times of five, and three times alone. The weight of two parts took 7 s instead of 62
 - **It cannot read tolerances.** Asked for one, the AI took the wrong holes every time. Alone, it found the tolerance in the text of the file every time
