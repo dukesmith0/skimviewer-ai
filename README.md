@@ -116,7 +116,7 @@ Or copy the folder [`plugins/cli/skills/skimview`](plugins/cli/skills/skimview) 
 
 | Command | Does |
 |---|---|
-| `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Checks that every command in the skill exists. Seconds |
+| `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Runs the commands of the skill and checks what its table says about them. Seconds |
 | `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The ten questions, 5 times in 3 ways. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0) |
 
 MIT license.
