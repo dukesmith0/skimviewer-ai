@@ -6,7 +6,7 @@ Lets Claude, Codex and other assistants measure, check, compare and draw STEP an
 - **Measured, not guessed:** every value comes from the geometry and says how exact it is. What a file does not state, such as a tolerance, is "not available"
 - **Stays on your computer:** The MCP server and the `skimview` command never open a network connection. The assistant itself sends what it is told, such as sizes and pictures, to whoever runs it
 
-You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer), which does the work. This repository only connects it.
+You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer) 0.1.2 or newer, which does the work. This repository only connects it.
 
 **The easy way:** give this sentence to Claude Code or Codex.
 
@@ -14,23 +14,23 @@ You need Windows and [SkimViewer](https://github.com/dukesmith0/skimviewer), whi
 
 ## What an AI gains from it
 
-Ten questions about CAD files, five times each, to the same AI: alone with its normal tools, with one picture of the model, and with SkimViewer.
+**Answers in 0.40 of the time and with a third fewer tokens, but not more right ones.** 14 questions about CAD files, as people ask them in workshops and forums, five times each, to the same AI: alone with its normal tools, and with SkimViewer.
 
-**The AI is Claude Haiku 5.5** at medium effort. No other model was tested, and with another one all three may come out differently.
+**The AI is Claude Haiku 5.5** at medium effort. No other model was tested, and with another one it may come out differently.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/right-dark.svg"><img alt="Right answers and median seconds: 48 of 50 in 5.8 s with SkimViewer, 36 in 24 s alone, 8 in 4.5 s with a picture" src="assets/right-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/right-dark.svg"><img alt="Right answers and median seconds: 56 of 70 in 7.9 s with SkimViewer, 58 of 70 in 23 s alone" src="assets/right-light.svg"></picture>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 48 of 50 with 34,091 tokens with SkimViewer, 36 with 108,333 alone, 8 with 7,380 with a picture" src="assets/tokens-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/tokens-dark.svg"><img alt="Right answers and median tokens for one answer: 56 of 70 with 100,545 tokens with SkimViewer, 58 of 70 with 189,686 alone" src="assets/tokens-light.svg"></picture>
 
-These are the answers to version 1 of the test. Version 2 has four more questions, on what an object is and what a file says about itself, and has not been run yet. [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), and [every answer](assets/answers.json).
+The graphs show the middle answer of each. Compared question by question, SkimViewer takes 0.40 of the time (0.28 to 0.58) and 0.66 of the tokens (0.52 to 0.83). [The questions with the right answers](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARK-QUESTIONS.md), [all numbers and limits of the test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-and-with-skimviewer), and [every answer](assets/answers.json).
 
-- **Both misses are a tolerance** that is written in the file. SkimViewer cannot read those yet, and the AI said "not available". Alone, it never found the tolerance, and twice gave a wrong value for another question
-- **A picture is quick,** but mostly the AI cannot tell from it, and says so
-- **The larger the file, the more it helps.** For the largest of 1,000 parts, the AI alone needed two and a half minutes and was right three times of five. With SkimViewer it took 11 s, and was right every time
+- **It helps with measuring.** The thinnest wall of a part was right five times of five, and three times alone. The weight of two parts took 7 s instead of 62
+- **It cannot read tolerances.** Asked for one, the AI took the wrong holes every time. Alone, it found the tolerance in the text of the file every time
+- **What changed between two versions was its weak point.** In the test, `diff` named a moved hole only by the numbers of its faces, and three times of five the AI then said that nothing had moved. The 0.1.2 that was released says which hole moved, and from where to where. The test was not repeated with it, so look twice
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/learn-dark.svg"><img alt="Tokens to read: 463 to 480 for SkimViewer's summary, 47,665 to 8,640,219 for the whole file" src="assets/learn-light.svg"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/learn-dark.svg"><img alt="Tokens to read: 487 to 498 for SkimViewer's summary, 47,665 to 8,640,219 for the whole file" src="assets/learn-light.svg"></picture>
 
-This one counts text: all of the file, against its summary from `inspect`, with sizes, number of parts, faces by type, largest parts, radii, area and volume. No AI reads all of a large file, it searches: for the 1,000 parts, the AI alone read 358,365 tokens (median), and with SkimViewer 61,545.
+This one counts text: all of the file, against its summary from `inspect`, with sizes, number of parts, faces by type, largest parts, radii, area and volume. No AI reads all of a large file, it searches: in an [older test](https://github.com/dukesmith0/skimviewer/blob/main/docs/BENCHMARKS.md#answers-for-an-ai-alone-with-a-picture-with-skimviewer), the AI alone read 358,365 tokens (median) for the 1,000 parts, and with SkimViewer 61,545.
 
 ## Pick one
 
@@ -42,6 +42,8 @@ This one counts text: all of the file, against its summary from `inspect`, with 
 | **Works in** | Claude Code, Codex, Claude Desktop and others | Claude Code, Codex |
 
 They give the same answers. You do not need both.
+
+Long lists stay short: `fields` over MCP, or `--fields id,radius` on the command line, gives only these fields of each entry.
 
 ### MCP server
 
@@ -117,7 +119,7 @@ Or copy the folder [`plugins/cli/skills/skimview`](plugins/cli/skills/skimview) 
 | Command | Does |
 |---|---|
 | `python tests/connect.py [SKIMVIEW.exe]` | Starts the server with the settings in this repository, as Claude Code and Codex do, and asks it something. Runs the commands of the skill and checks what its table says about them. Seconds |
-| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The 14 questions, 5 times in 3 ways. Writes down right answers, seconds, steps and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0) |
+| `python tests/questions.py SKIMVIEW.exe --nist FOLDER` | The 14 questions, 5 times in 3 ways, each in a fresh Claude Code in auto mode on this PC, with the web. Writes down right answers, seconds, steps, requests to the AI, failed calls and tokens. With two programs it compares them. Uses the Claude plan of whoever is signed in. Needs the repository `skimviewer` beside this one, and [NIST's files](https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0) |
 | `python tests/questions.py marks` | Checks how that test marks answers. Asks no AI |
 
 MIT license.
