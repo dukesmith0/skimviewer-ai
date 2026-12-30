@@ -26,7 +26,7 @@ The graphs show the middle answer of each. Compared question by question, SkimVi
 
 - **It helps with measuring.** The thinnest wall of a part was right five times of five, and three times alone. The weight of two parts took 7 s instead of 62
 - **It cannot read tolerances.** Asked for one, the AI took the wrong holes every time. Alone, it found the tolerance in the text of the file every time
-- **Do not rely on it alone for what changed between two versions.** If a hole only moves, `diff` names it only by the numbers of its faces. Three times of five, the AI then said that nothing had moved
+- **What changed between two versions was its weak point.** In the test, `diff` named a moved hole only by the numbers of its faces, and three times of five the AI then said that nothing had moved. The 0.1.2 that was released says which hole moved, and from where to where. The test was not repeated with it, so look twice
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/learn-dark.svg"><img alt="Tokens to read: 487 to 498 for SkimViewer's summary, 47,665 to 8,640,219 for the whole file" src="assets/learn-light.svg"></picture>
 
